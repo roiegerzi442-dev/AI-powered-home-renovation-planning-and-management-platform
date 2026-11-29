@@ -18,7 +18,8 @@ export default function AccountPage() {
       const { data } = await sb.auth.getUser();
       if (!data.user) { setInfo(null); return; }
       const { data: prof, error } = await sb.from("profiles").select("role, full_name").eq("id", data.user.id).maybeSingle();
-      if (error) setErr("לא ניתן לקרוא את הפרופיל. ודאו שהרצתם את migration 0002.");
+      if (error) setErr(`לא ניתן לקרוא את הפרופיל (${error.code ?? ""} ${error.message}).`);
+      else if (!prof) setErr("לא נמצאה שורת פרופיל למשתמש הזה. ייתכן שנרשמתם לפני הרצת migration 0002.");
       setInfo({ email: data.user.email ?? "", role: prof?.role ?? null, name: prof?.full_name ?? null });
     })();
   }, [sb]);
