@@ -47,7 +47,7 @@ export const propertySchema = z.object({
   roomsCount: z.number().min(1).max(30),
   constructionYear: z.number().int().min(1900).max(2100),
   defaultCeilingHeightM: z.number().min(1.8).max(6),
-  plan: z.object({ widthM: z.number().positive(), heightM: z.number().positive(), source: z.enum(["demo", "upload", "none"]), fileName: z.string().optional(), calibrated: z.boolean() }),
+  plan: z.object({ widthM: z.number().positive(), heightM: z.number().positive(), source: z.enum(["demo", "upload", "none"]), fileName: z.string().optional(), calibrated: z.boolean(), imageDataUrl: z.string().optional() }),
   rooms: z.array(roomSchema),
   history: z.array(z.object({ date: z.string(), title: z.string(), description: z.string() })),
   documents: z.array(z.object({ name: z.string(), kind: z.string() })).default([]),

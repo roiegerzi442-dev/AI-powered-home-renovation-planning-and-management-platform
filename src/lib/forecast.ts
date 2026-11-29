@@ -59,3 +59,13 @@ export function computeScenarios(inp: ForecastInput, overrides: Partial<Record<S
     high: computeForecast(inp, overrides.high ?? DEFAULT_ASSUMPTIONS.high),
   };
 }
+
+/** Optimistic/high scenarios are derived from the user-adjustable "expected" assumptions so every slider moves all three. */
+export function scenariosFromExpected(e: Assumptions): Record<ScenarioId, Assumptions> {
+  const cap = (n: number) => Math.min(0.5, n);
+  return {
+    optimistic: { ...e, contingencyPct: e.contingencyPct * 0.6, priceDriftPct: 0, allowanceFactor: e.allowanceFactor * 0.5 },
+    expected: e,
+    high: { ...e, contingencyPct: cap(e.contingencyPct * 2.4), priceDriftPct: cap(Math.max(e.priceDriftPct, 0.03)), allowanceFactor: Math.min(3, e.allowanceFactor * 1.5) },
+  };
+}

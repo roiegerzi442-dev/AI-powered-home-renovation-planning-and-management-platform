@@ -1,10 +1,10 @@
-import type { Assumptions, ChangeOrder, FinishLevel, Project, ProjectPhoto, Property, PropertyForm, Quote, Room, WorkCategory } from "../schemas";
+import type { Assumptions, ChangeOrder, FinishLevel, PhotoAnalysis, Project, ProjectPhoto, Property, PropertyForm, Quote, Room, WorkCategory } from "../schemas";
 
 export type AppState = { properties: Property[]; projects: Project[]; wizard: WizardDraft | null; version: 1 };
 
 export type WizardDraft = {
   step: number; propertyId: string | null; roomIds: string[]; scope: WorkCategory[]; notes: string; photos: ProjectPhoto[];
-  finish: FinishLevel; budgetShekels: number; startDate: string; endDate: string; name: string;
+  finish: FinishLevel; budgetShekels: number; startDate: string; endDate: string; name: string; analysis?: PhotoAnalysis | null;
 };
 
 export type NewProjectInput = Omit<WizardDraft, "step" | "budgetShekels"> & { propertyId: string; budgetAgorot: number };
@@ -16,6 +16,8 @@ export interface DataRepository {
   createProperty(form: PropertyForm): Property;
   updateProperty(id: string, patch: Partial<PropertyForm>): Property;
   deleteProperty(id: string): void;
+  /** Sets/replaces the floor plan. Changing real-world size recomputes all room metrics and marks rooms unverified (never silently trusted). */
+  setPlan(propertyId: string, plan: Property["plan"]): Property;
   updateRoom(propertyId: string, roomId: string, patch: RoomPatch): Room;
   addRoom(propertyId: string, room: Pick<Room, "name" | "type" | "polygon" | "ceilingHeightM">): Room;
   deleteRoom(propertyId: string, roomId: string): void;

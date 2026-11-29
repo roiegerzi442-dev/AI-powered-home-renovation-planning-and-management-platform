@@ -69,6 +69,13 @@ export class DemoRepository implements DataRepository {
     this.commit({ ...this.state, properties: this.state.properties.filter((p) => p.id !== id), projects: this.state.projects.filter((p) => p.propertyId !== id) });
   }
 
+  setPlan(propertyId: string, plan: Property["plan"]): Property {
+    const prop = this.prop(propertyId);
+    if (!(plan.widthM > 0 && plan.heightM > 0)) throw new Error("מידות התכנית חייבות להיות חיוביות");
+    const changed = plan.widthM !== prop.plan.widthM || plan.heightM !== prop.plan.heightM;
+    const rooms = changed ? prop.rooms.map((r) => { const m = metricsFromPolygon(r.polygon, plan, r.ceilingHeightM, r.openings); return { ...r, ...m, verification: "unverified" as const }; }) : prop.rooms;
+    return this.setProp({ ...prop, plan, rooms });
+  }
   updateRoom(propertyId: string, roomId: string, patch: RoomPatch): Room {
     const prop = this.prop(propertyId);
     const cur = prop.rooms.find((r) => r.id === roomId);
@@ -116,7 +123,7 @@ export class DemoRepository implements DataRepository {
     const p: Project = {
       id: uid("proj"), name: input.name || `שיפוץ ${rooms.map((r) => r.name).join(", ")}`, propertyId: prop.id, propertyName: prop.name, roomIds: rooms.map((r) => r.id), snapshot,
       scope: input.scope, notes: input.notes, finish: input.finish, budgetAgorot: input.budgetAgorot, startDate: input.startDate, endDate: input.endDate,
-      photos: input.photos, photoAnalysis: null, boq: generateBoq(snapshot, input.scope, input.finish, uid("b")), boqConfirmed: false, quotes: [], selectedQuoteId: null,
+      photos: input.photos, photoAnalysis: input.analysis ?? null, boq: generateBoq(snapshot, input.scope, input.finish, uid("b")), boqConfirmed: false, quotes: [], selectedQuoteId: null,
       assumptions: { contingencyPct: 0.05, priceDriftPct: 0, allowanceFactor: 1, unclearFactor: 0.5 }, changeOrders: [], payments: [], milestones: [], status: "planning", createdAt: at,
     };
     this.commit({ ...this.state, projects: [...this.state.projects, p], wizard: null });

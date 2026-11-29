@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { --brand: #7047EB; --navy: #151C32; --canvas: #F7F8FC; }
+html { scroll-behavior: smooth; }
+body { background: var(--canvas); color: var(--navy); font-family: var(--font-heebo), Heebo, Assistant, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
+.num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; display: inline-block; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media print {
+  aside, .no-print, header { display: none !important; }
+  body { background: #fff; }
+  main { padding: 0 !important; }
+  .print-card { box-shadow: none !important; border: 1px solid #ddd !important; }
+}
