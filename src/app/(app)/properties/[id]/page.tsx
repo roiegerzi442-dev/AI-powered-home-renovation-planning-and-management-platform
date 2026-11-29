@@ -1,0 +1,109 @@
+"use client";
+import Link from "next/link";
+import { use, useState } from "react";
+import { FileUp, ListChecks, Map, Plus, ScanLine, Trash2 } from "lucide-react";
+import { useStore } from "@/components/store";
+import { FloorPlan } from "@/components/floor-plan";
+import { RoomPanel } from "@/components/room-panel";
+import { PropertyFormView } from "@/components/property-form";
+import { Badge, Button, Card, EmptyState, Field, Input, Notice, PageHeader, TableWrap, Td, Th } from "@/components/ui";
+import { cn } from "@/lib/cn";
+import { PLAN_TYPES, MAX_PLAN_BYTES, imageToDataUrl, validateUpload } from "@/lib/files";
+import { fromMeters } from "@/lib/geometry";
+import { ROOM_TYPE_LABEL } from "@/lib/schemas";
+
+type Tab = "plan" | "list" | "original";
+
+export default function PropertyPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const { state, run } = useStore();
+  const property = state.properties.find((p) => p.id === id);
+  const [tab, setTab] = useState<Tab>("plan");
+  const [sel, setSel] = useState<string[]>([]);
+  const [editShape, setEditShape] = useState(false);
+  const [editInfo, setEditInfo] = useState(false);
+  const [msg, setMsg] = useState<{ tone: "success" | "danger" | "warning"; text: string } | null>(null);
+  const [calib, setCalib] = useState<{ w: string; h: string } | null>(null);
+
+  if (!property) return <EmptyState title="הנכס לא נמצא" action={<Link href="/properties" className="text-brand underline">חזרה לנכסים</Link>} />;
+  const room = property.rooms.find((r) => r.id === sel[0]);
+  const guard = (fn: () => void, ok?: string) => { try { fn(); setMsg(ok ? { tone: "success", text: ok } : null); } catch (e) { setMsg({ tone: "danger", text: (e as Error).message }); } };
+
+  async function onPlanFile(f: File | undefined) {
+    if (!f) return;
+    const v = validateUpload(f, PLAN_TYPES, MAX_PLAN_BYTES);
+    if (!v.ok) { setMsg({ tone: "danger", text: v.error }); return; }
+    try {
+      const imageDataUrl = f.type === "application/pdf" ? undefined : await imageToDataUrl(f, 1600);
+      run((r) => r.setPlan(id, { ...property!.plan, source: "upload", fileName: f.name, calibrated: false, imageDataUrl }));
+      setCalib({ w: String(property!.plan.widthM), h: String(property!.plan.heightM) });
+      setMsg({ tone: "warning", text: "התכנית נשמרה. כדי שהמידות יהיו נכונות יש לכייל אותה לפי מידה ידועה, ואז לצייר/לערוך חדרים ולאמת אותם." });
+    } catch (e) { setMsg({ tone: "danger", text: (e as Error).message }); }
+  }
+
+  return (
+    <>
+      <PageHeader title={property.name} subtitle={`${property.address}, ${property.city} · ${property.totalAreaSqm} מ״ר · קומה ${property.floor}`}
+        actions={<><Button variant="secondary" onClick={() => setEditInfo((v) => !v)}>עריכת פרטי נכס</Button><Link href={`/projects/new?property=${id}`}><Button>שיפוץ חדש</Button></Link></>} />
+      {msg && <Notice tone={msg.tone} className="mb-4">{msg.text}</Notice>}
+      {editInfo && <Card className="mb-6"><PropertyFormView defaults={property} submitLabel="שמירת שינויים" onSubmit={(v) => guard(() => { run((r) => r.updateProperty(id, v)); setEditInfo(false); }, "הפרטים נשמרו")} /></Card>}
+
+      <div role="tablist" aria-label="תצוגות נכס" className="mb-4 flex gap-1 rounded-xl bg-white p-1 shadow-card w-fit">
+        {([["plan", "תכנית אינטראקטיבית", Map], ["list", "רשימת חדרים", ListChecks], ["original", "תכנית מקורית", ScanLine]] as const).map(([t, l, Icon]) => (
+          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold", tab === t ? "bg-brand text-white" : "text-slate-600 hover:bg-slate-50")}><Icon className="h-4 w-4" aria-hidden />{l}</button>
+        ))}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-4">
+          {tab === "plan" && (
+            <Card>
+              {property.rooms.length ? (
+                <FloorPlan rooms={property.rooms} plan={property.plan} selectedIds={sel} onSelect={setSel} multi={false} editable={editShape} backgroundUrl={property.plan.imageDataUrl}
+                  onPolygonChange={(rid, poly) => guard(() => run((r) => r.updateRoom(id, rid, { polygon: poly })), "הצורה עודכנה — יש לאמת את המידות מחדש")} />
+              ) : <EmptyState title="אין חדרים עדיין" text="העלו תכנית והוסיפו חדרים ידנית, ואז ערכו את הצורה." />}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button size="sm" variant={editShape ? "primary" : "secondary"} aria-pressed={editShape} onClick={() => setEditShape((v) => !v)}>{editShape ? "סיום עריכת צורה" : "עריכת צורת חדר"}</Button>
+                <Button size="sm" variant="secondary" onClick={() => guard(() => { const poly = fromMeters([{ x: property.plan.widthM / 2 - 1.5, y: property.plan.heightM / 2 - 1.5 }, { x: property.plan.widthM / 2 + 1.5, y: property.plan.heightM / 2 - 1.5 }, { x: property.plan.widthM / 2 + 1.5, y: property.plan.heightM / 2 + 1.5 }, { x: property.plan.widthM / 2 - 1.5, y: property.plan.heightM / 2 + 1.5 }], property.plan.widthM, property.plan.heightM); const n = run((r) => r.addRoom(id, { name: `חדר ${property.rooms.length + 1}`, type: "other", polygon: poly, ceilingHeightM: property.defaultCeilingHeightM })); setSel([n.id]); }, "חדר נוסף — גררו את הנקודות להתאמה לתכנית")}><Plus className="h-4 w-4" aria-hidden /> הוספת חדר</Button>
+                <span className="text-xs text-slate-500">צורות נשמרות כקואורדינטות מנורמלות. שינוי צורה מסמן את החדר כ״טרם אומת״.</span>
+              </div>
+            </Card>
+          )}
+          {tab === "list" && (
+            <Card><TableWrap><table className="w-full" data-testid="rooms-table"><thead><tr><Th>חדר</Th><Th>סוג</Th><Th>שטח</Th><Th>היקף</Th><Th>תקרה</Th><Th>סטטוס</Th><Th><span className="sr-only">פעולות</span></Th></tr></thead>
+              <tbody>{property.rooms.map((r) => (
+                <tr key={r.id}><Td className="font-semibold">{r.name}</Td><Td>{ROOM_TYPE_LABEL[r.type]}</Td><Td>{r.areaSqm} מ״ר</Td><Td>{r.perimeterM} מ׳</Td><Td>{r.ceilingHeightM} מ׳</Td>
+                  <Td>{r.verification === "verified" ? <Badge tone="success">מאומת</Badge> : <Badge tone="warning">טרם אומת</Badge>}</Td>
+                  <Td className="whitespace-nowrap"><Link className="text-brand hover:underline" href={`/properties/${id}/rooms/${r.id}`}>פרטים</Link>
+                    <button className="ms-3 text-danger" aria-label={`מחיקת ${r.name}`} onClick={() => { if (confirm(`למחוק את ${r.name}?`)) run((x) => x.deleteRoom(id, r.id)); }}><Trash2 className="inline h-4 w-4" /></button></Td></tr>))}</tbody></table></TableWrap>
+              <p className="mt-2 text-xs text-slate-500">סה״כ שטח חדרים: {property.rooms.reduce((s, r) => s + r.areaSqm, 0).toFixed(1)} מ״ר (כולל מרפסת אם הוגדרה)</p></Card>
+          )}
+          {tab === "original" && (
+            <Card>
+              {property.plan.imageDataUrl ? <img src={property.plan.imageDataUrl} alt="התכנית המקורית שהועלתה" className="w-full rounded-xl" /> :
+                property.plan.source === "demo" ? <Notice tone="info" title="תכנית סכמטית (דמו)">הנכס לדוגמה משתמש בתכנית סכמטית שנוצרה במערכת — אין קובץ מקורי. העלו תכנית משלכם בנכס חדש.</Notice> :
+                property.plan.fileName ? <Notice tone="info">הקובץ <b>{property.plan.fileName}</b> נשמר. תצוגה מקדימה של PDF אינה נתמכת בהדגמה.</Notice> : <EmptyState title="לא הועלתה תכנית" />}
+            </Card>
+          )}
+          <Card>
+            <h3 className="mb-2 flex items-center gap-2 font-bold"><FileUp className="h-4 w-4" aria-hidden /> תכנית אדריכלית</h3>
+            <p className="mb-3 text-sm text-slate-600">PDF, PNG או JPG (עד 10MB). במצב הדגמה הקובץ נשמר בדפדפן בלבד. <b>זיהוי חדרים אוטומטי באמצעות AI אינו זמין בהדגמה</b> — הוא ייתווסף בשלב 3 ויסומן כמועמד עד לאישורכם. כרגע: העלאה, כיול מידה וציור חדרים ידני.</p>
+            <input type="file" accept=".pdf,.png,.jpg,.jpeg" aria-label="העלאת תכנית" onChange={(e) => onPlanFile(e.target.files?.[0])} className="text-sm" />
+            {(calib || !property.plan.calibrated) && property.plan.source !== "demo" && (
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <Field label="רוחב התכנית במטרים (מידה ידועה)"><Input type="number" step="0.1" value={calib?.w ?? String(property.plan.widthM)} onChange={(e) => setCalib({ w: e.target.value, h: calib?.h ?? String(property.plan.heightM) })} /></Field>
+                <Field label="גובה התכנית במטרים"><Input type="number" step="0.1" value={calib?.h ?? String(property.plan.heightM)} onChange={(e) => setCalib({ h: e.target.value, w: calib?.w ?? String(property.plan.widthM) })} /></Field>
+                <div className="flex items-end"><Button onClick={() => guard(() => { run((r) => r.setPlan(id, { ...property.plan, widthM: Number(calib?.w ?? property.plan.widthM), heightM: Number(calib?.h ?? property.plan.heightM), calibrated: true })); setCalib(null); }, "הכיול נשמר. המידות חושבו מחדש ויש לאמתן.")}>שמירת כיול</Button></div>
+              </div>)}
+            {!property.plan.calibrated && property.plan.source === "upload" && <p className="mt-2 text-xs font-medium text-warning">ללא מידה ידועה לא ניתן לדעת את הגודל האמיתי — המערכת לא ממציאה מידות.</p>}
+          </Card>
+        </div>
+        <div className="space-y-4">
+          {tab !== "original" && (room ? <RoomPanel room={room} property={property} /> : <Card className="text-sm text-slate-500">בחרו חדר בתכנית או ברשימה כדי לראות מידות, פתחים והיסטוריה.</Card>)}
+          {tab === "list" && !room && property.rooms.length > 0 && <div className="flex flex-wrap gap-1">{property.rooms.map((r) => <Button key={r.id} size="sm" variant="secondary" onClick={() => setSel([r.id])}>{r.name}</Button>)}</div>}
+          <Card><h3 className="mb-2 font-bold">היסטוריית שיפוצים</h3>{property.history.length ? <ul className="space-y-2 text-sm">{property.history.map((h) => <li key={h.date + h.title}><b>{h.title}</b> <span className="text-slate-500">({h.date})</span><br /><span className="text-slate-500">{h.description}</span></li>)}</ul> : <p className="text-sm text-slate-400">אין עדיין</p>}</Card>
+        </div>
+      </div>
+    </>
+  );
+}
