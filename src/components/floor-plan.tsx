@@ -74,8 +74,12 @@ export function FloorPlan({ rooms, plan, selectedIds, onSelect, multi = false, e
                 <text x={c.x} y={c.y - 0.05} textAnchor="middle" fontSize={0.33} fontWeight={700} fill="#151C32" style={{ pointerEvents: "none" }}>{r.name}</text>
                 <text x={c.x} y={c.y + 0.33} textAnchor="middle" fontSize={0.27} fill="#4A5576" style={{ pointerEvents: "none" }}>{r.areaSqm} מ״ר</text>
                 {r.verification !== "verified" && <text x={c.x} y={c.y + 0.68} textAnchor="middle" fontSize={0.22} fill="#EA8A0C" style={{ pointerEvents: "none" }}>טרם אומת</text>}
-                {sel && m.map((p, i) => { const n = m[(i + 1) % m.length]; const len = Math.hypot(n.x - p.x, n.y - p.y); if (len < 0.6) return null; return <text key={i} x={(p.x + n.x) / 2} y={(p.y + n.y) / 2 - 0.08} textAnchor="middle" fontSize={0.24} fill="#5F37D6" fontWeight={700} style={{ pointerEvents: "none" }}>{len.toFixed(2)} מ׳</text>; })}
-              </g>
+                {sel && m.map((p, i) => {
+                  const n = m[(i + 1) % m.length]; const len = Math.hypot(n.x - p.x, n.y - p.y); if (len < 0.9) return null;
+                  const mx = (p.x + n.x) / 2, my = (p.y + n.y) / 2, dx = mx - c.x, dy = my - c.y, d = Math.hypot(dx, dy) || 1;
+                  return <text key={i} x={mx + (dx / d) * 0.3} y={my + (dy / d) * 0.3 + 0.08} textAnchor="middle" fontSize={0.24} fill="#5F37D6" fontWeight={700} stroke="#fff" strokeWidth={0.07} paintOrder="stroke" style={{ pointerEvents: "none" }}>{len.toFixed(2)} מ׳</text>;
+                })}
+                </g>
             );
           })}
           {editing && (drag?.roomId === editing.r.id ? toMeters(drag.poly, plan.widthM, plan.heightM) : editing.m).map((p, i) => (
