@@ -70,7 +70,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="no-print sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-2.5 backdrop-blur">
           <button className="rounded-lg p-2 hover:bg-slate-100 lg:hidden" onClick={() => setOpen(true)} aria-label="פתיחת תפריט"><Menu /></button>
           {mode === "demo" ? <Badge tone="warning" data-testid="demo-badge">מצב הדגמה</Badge> : <Badge tone="success" data-testid="cloud-badge">מחובר · נכסים נשמרים בענן</Badge>}
-          <p className="hidden text-xs text-slate-500 sm:block">{mode === "demo" ? "נתונים בדיוניים · מחירים להמחשה בלבד · AI מדומה" : "פרויקטים והצעות עדיין מקומיים בדפדפן · מחירים להמחשה · AI מדומה"}</p>
+          <p className="hidden text-xs text-slate-500 sm:block">{mode === "demo" ? "נתונים בדיוניים · מחירים להמחשה בלבד · AI מדומה" : "תמונות עדיין מקומיות בדפדפן · מחירים להמחשה · AI מדומה"}</p>
           <div className="flex-1" />
           {mode === "demo" && <Button size="sm" variant="ghost" onClick={() => { if (confirm("לאפס את נתוני ההדגמה למצב ההתחלתי?")) reset(); }}><RotateCcw className="h-4 w-4" aria-hidden /> איפוס הדגמה</Button>}
         </header>

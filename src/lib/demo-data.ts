@@ -125,10 +125,11 @@ export function demoPhotoDataUrl(label = "תמונת דמו – חדר רחצה"
 /** Fictional marketplace quotes for ANY project: three profiles derived from that project's BOQ midpoints. Clearly demo data. */
 export function demoQuotesForBoq(boq: BoqItem[]): Quote[] {
   const price = (b: BoqItem, f: number, vat: number) => Math.round((itemRange(b).mid / 100) * f * vat / 10) * 10;
-  const mk = (id: string, name: string, f: number, vat: Quote["vat"], skip: string[], unclear: string[], extra: Partial<Quote>): Quote => ({
+  const uuid = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `dq-${Math.random().toString(36).slice(2)}`);
+  const mk = (_label: string, name: string, f: number, vat: Quote["vat"], skip: string[], unclear: string[], extra: Partial<Quote>): Quote => { const id = uuid(); return {
     id, contractorName: name, source: "marketplace_demo", verifiedContractor: false, vat, warrantyMonths: 12, durationDays: 14, paymentTerms: "50% מקדמה, 50% בסיום", validUntil: "2026-12-31", notes: "הצעת דמו שנוצרה אוטומטית מכתב הכמויות.", exclusions: skip.map((k) => boq.find((b) => b.key === k)?.category ?? k), ...extra,
     items: boq.filter((b) => !skip.includes(b.key)).map((b, n) => item(`${id}-${n}`, b.key, b.description, price(b, f, vat === "included" ? 1.18 : 1), 0.4, unclear.includes(b.key) ? { unclear: true, note: "היקף לא מפורט" } : {})),
-  });
+  }; };
   return [
     mk("dq-a", "קבלן א׳ – הצעה זולה (דמו)", 0.82, "excluded", ["waste_removal", "waterproofing"], [], { warrantyMonths: 12 }),
     mk("dq-b", "קבלן ב׳ – הצעה מאוזנת (דמו)", 0.98, "included", [], ["waterproofing"], { warrantyMonths: 24, paymentTerms: "30% מקדמה, 40% באמצע, 30% בסיום" }),

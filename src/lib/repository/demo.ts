@@ -32,6 +32,7 @@ export class DemoRepository implements DataRepository {
   }
   /** Cloud mode: replace the property list with what was loaded from the database. */
   replaceProperties(properties: Property[]) { this.commit({ ...this.state, properties }); }
+  replaceProjects(projects: Project[]) { this.commit({ ...this.state, projects }); }
   private load(): AppState {
     try {
       const raw = this.storage.getItem(this.key);
