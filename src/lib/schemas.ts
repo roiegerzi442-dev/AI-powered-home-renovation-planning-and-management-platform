@@ -70,7 +70,7 @@ export const quoteItemSchema = z.object({
   spec: z.string().optional(), note: z.string().optional(), unclear: z.boolean().optional(),
 });
 export const quoteSchema = z.object({
-  id: z.string(), contractorName: z.string().min(1), source: z.enum(["marketplace_demo", "external"]), verifiedContractor: z.boolean().default(false),
+  id: z.string(), contractorName: z.string().min(1), source: z.enum(["marketplace_demo", "external", "marketplace"]), verifiedContractor: z.boolean().default(false), contractorId: z.string().optional(),
   items: z.array(quoteItemSchema), vat: z.enum(["included", "excluded", "unspecified"]),
   warrantyMonths: z.number().int().nonnegative().nullable(), paymentTerms: z.string(), durationDays: z.number().int().positive().nullable(),
   exclusions: z.array(z.string()), validUntil: z.string().nullable(), notes: z.string().default(""), sourceDocument: z.string().optional(),

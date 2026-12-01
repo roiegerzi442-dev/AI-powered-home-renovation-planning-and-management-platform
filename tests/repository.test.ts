@@ -80,3 +80,20 @@ describe("authorization & data isolation (policy layer)", () => {
     expect(s.area).toBe("תל אביב-יפו"); expect(JSON.stringify(s)).not.toContain("רחוב"); expect(s.photoIds).toEqual(["p1"]); expect(s.rooms).toHaveLength(1); expect(s.floorPlanShared).toBe(false);
   });
 });
+
+import { buildRequestPayload } from "@/lib/authz";
+describe("marketplace request payload (privacy)", () => {
+  it("excludes address, floor plan, unapproved photos and price estimates; includes only selected rooms + BOQ quantities", () => {
+    const r = mk();
+    const prop = r.getState().properties[0];
+    const proj = { ...r.getState().projects[0], photos: [{ id: "a", kind: "current" as const, label: "", dataUrl: "", storagePath: "u/p/a.jpg" }, { id: "b", kind: "current" as const, label: "", dataUrl: "", storagePath: "u/p/b.jpg" }] };
+    const payload = buildRequestPayload(proj, prop, ["u/p/a.jpg", "u/p/hacker.jpg"]);
+    const json = JSON.stringify(payload);
+    expect(payload.area).toBe("תל אביב-יפו");
+    expect(json).not.toContain("רחוב"); expect(json).not.toContain("plan"); expect(json).not.toContain("laborUnit");
+    expect(payload.photoPaths).toEqual(["u/p/a.jpg"]); // approved AND owned by this project
+    expect(payload.rooms).toHaveLength(1);
+    expect(payload.boq.length).toBeGreaterThan(0);
+    expect(payload.categories).toContain("waterproofing");
+  });
+});

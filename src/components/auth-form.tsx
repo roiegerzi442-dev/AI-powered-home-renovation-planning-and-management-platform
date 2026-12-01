@@ -28,10 +28,10 @@ export function AuthForm({ mode, role }: { mode: "login" | "register"; role?: st
           setBusy(true); setMsg(null);
           if (mode === "login") {
             const { error } = await sb.auth.signInWithPassword({ email: v.email, password: v.password });
-            if (error) setMsg({ tone: "danger", text: hebrewAuthError(error.message) }); else router.push("/account");
+            if (error) setMsg({ tone: "danger", text: hebrewAuthError(error.message) }); else { const { data: prof } = await sb.from("profiles").select("role").maybeSingle(); router.push(prof?.role === "contractor" ? "/contractor" : "/dashboard"); }
           } else {
             const { data, error } = await sb.auth.signUp({ email: v.email, password: v.password, options: { data: { full_name: v.name, role: v.role } } });
-            if (error) setMsg({ tone: "danger", text: hebrewAuthError(error.message) }); else if (data.session) router.push("/account"); else setMsg({ tone: "success", text: "נשלח אליכם מייל לאישור הכתובת. אחרי האישור אפשר להתחבר." });
+            if (error) setMsg({ tone: "danger", text: hebrewAuthError(error.message) }); else if (data.session) router.push(v.role === "contractor" ? "/contractor/profile" : "/dashboard"); else setMsg({ tone: "success", text: "נשלח אליכם מייל לאישור הכתובת. אחרי האישור אפשר להתחבר." });
           }
           setBusy(false);
         })} aria-label={mode === "login" ? "טופס התחברות" : "טופס הרשמה"}>

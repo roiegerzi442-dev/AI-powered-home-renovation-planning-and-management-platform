@@ -6,7 +6,8 @@ import { getSupabase } from "@/lib/supabase/client";
 import type { AppState, DataRepository } from "@/lib/repository/types";
 
 export type Mode = "demo" | "cloud";
-type Store = { ready: boolean; mode: Mode; userId: string | null; syncError: string | null; state: AppState; run: <T>(fn: (r: DataRepository) => T) => T; reset: () => void };
+export type Role = "owner" | "contractor" | "admin";
+type Store = { ready: boolean; mode: Mode; userId: string | null; role: Role | null; syncError: string | null; state: AppState; run: <T>(fn: (r: DataRepository) => T) => T; reset: () => void };
 const Ctx = createContext<Store | null>(null);
 const EMPTY: AppState = { properties: [], projects: [], wizard: null, version: 1 };
 
@@ -29,6 +30,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [mode, setMode] = useState<Mode>("demo");
   const [syncError, setSyncError] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  const [role, setRole] = useState<Role | null>(null);
 
   useEffect(() => {
     const storage = localStorageOrMemory();
@@ -37,6 +39,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     async function boot(userId: string | null) {
       user.current = userId;
       setUserId(userId);
+      setRole(null);
+      if (userId && sb) { sb.from("profiles").select("role").eq("id", userId).maybeSingle().then(({ data }) => { if (!cancelled && data?.role) setRole(data.role as Role); }); }
       if (!userId || !sb) {
         repo.current = new DemoRepository(storage);
         if (!cancelled) { setMode("demo"); setSyncError(null); setState(repo.current.getState()); setReady(true); }
@@ -49,7 +53,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const cloud = await loadProjects(sb, props);
         const local = repo.current.getState().projects;
         // keep browser-only extras (photos, analysis) for projects that exist in the cloud; upload local-only projects whose property exists
-        const merged = cloud.map((c) => { const l = local.find((x) => x.id === c.id); return l ? { ...c, photos: l.photos, photoAnalysis: l.photoAnalysis } : c; });
+        const merged = cloud.map((c) => { const l = local.find((x) => x.id === c.id); return l ? { ...c, photos: c.photos.length ? c.photos : l.photos, photoAnalysis: l.photoAnalysis } : c; });
         const localOnly = local.filter((l) => !cloud.some((c) => c.id === l.id) && props.some((p) => p.id === l.propertyId));
         repo.current.replaceProjects([...merged, ...localOnly]);
         if (localOnly.length) queue.current = queue.current.then(() => syncProjects(sb, userId, [], localOnly)).catch((e: Error) => setSyncError(`העלאת פרויקטים מקומיים נכשלה: ${e.message}`));
@@ -67,6 +71,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => { cancelled = true; sub.subscription.unsubscribe(); };
   }, []);
 
+  // Cloud owners poll for new contractor quotes (every 30s and when the tab regains focus), after any pending local writes.
+  useEffect(() => {
+    if (mode !== "cloud") return;
+    const sb = getSupabase();
+    const refresh = () => {
+      const r = repo.current, uid = user.current;
+      if (!sb || !uid || !r) return;
+      queue.current = queue.current.then(async () => {
+        const startedWith = r.getState().projects;
+        const cloud = await loadProjects(sb, r.getState().properties);
+        const local = r.getState().projects;
+        if (local !== startedWith) return; // the user edited meanwhile; the next refresh will pick up the merged data
+        r.replaceProjects(cloud.map((c) => { const l = local.find((x) => x.id === c.id); return l ? { ...c, photos: c.photos.length ? c.photos : l.photos, photoAnalysis: l.photoAnalysis } : c; }));
+        setState(r.getState());
+      }).catch(() => undefined);
+    };
+    const t = setInterval(refresh, 30000);
+    const onFocus = () => document.visibilityState === "visible" && refresh();
+    document.addEventListener("visibilitychange", onFocus);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", onFocus); };
+  }, [mode]);
+
   const run = useCallback(<T,>(fn: (r: DataRepository) => T): T => {
     const r = repo.current;
     if (!r) throw new Error("המערכת עדיין נטענת");
@@ -81,7 +107,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return out;
   }, []);
   const reset = useCallback(() => { if (user.current) return; repo.current?.reset(); if (repo.current) setState(repo.current.getState()); }, []);
-  const value = useMemo(() => ({ ready, mode, userId, syncError, state, run, reset }), [ready, mode, userId, syncError, state, run, reset]);
+  const value = useMemo(() => ({ ready, mode, userId, role, syncError, state, run, reset }), [ready, mode, userId, role, syncError, state, run, reset]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

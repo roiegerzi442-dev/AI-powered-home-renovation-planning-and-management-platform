@@ -54,7 +54,7 @@ function fakeClient2() {
   const mk = (t: string, op: string) => {
     calls.push(`${op}:${t}`);
     const r: Record<string, unknown> = { error: null, data: { id: "boq-1" } };
-    r.eq = () => ({ error: null });
+    r.eq = () => ({ error: null, is: () => ({ error: null }) });
     r.select = () => ({ single: () => ({ error: null, data: { id: "boq-1" } }) });
     return r;
   };

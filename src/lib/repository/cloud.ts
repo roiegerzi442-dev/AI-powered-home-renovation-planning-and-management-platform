@@ -100,7 +100,7 @@ const DEFAULT_ASSUMPTIONS: Assumptions = { contingencyPct: 0.05, priceDriftPct: 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export async function loadProjects(sb: SupabaseClient, properties: Property[]): Promise<Project[]> {
   const { data, error } = await sb.from("renovation_projects")
-    .select("*, project_measurement_snapshots(*), bills_of_quantities(*, boq_items(*)), quotes(*, quote_items(*)), change_orders(*), payments(*), milestones(*), budget_forecasts(*), project_photos(*)").order("created_at");
+    .select("*, project_measurement_snapshots(*), bills_of_quantities(*, boq_items(*)), quotes(*, quote_items(*), contractors(business_name, verified)), change_orders(*), payments(*), milestones(*), budget_forecasts(*), project_photos(*)").order("created_at");
   fail("טעינת פרויקטים", error);
   const photoPaths = (data ?? []).flatMap((p: any) => (p.project_photos ?? []).map((x: any) => x.storage_path as string));
   const urls = new Map<string, string>();
@@ -118,14 +118,15 @@ export async function loadProjects(sb: SupabaseClient, properties: Property[]): 
       quantitySource: i.quantity_source, confidence: i.confidence, verification: i.verification, notes: i.notes ?? "", roomIds: [],
     }));
     const quotes: Quote[] = (p.quotes ?? []).map((q: any): Quote => ({
-      id: q.id, contractorName: q.external_contractor_name ?? "קבלן", source: q.source_document_path ? "external" : "marketplace_demo", verifiedContractor: false, vat: q.vat,
+      id: q.id, contractorName: q.contractors?.business_name ?? q.external_contractor_name ?? "קבלן", source: q.contractor_id ? "marketplace" : q.source_document_path ? "external" : "marketplace_demo", contractorId: q.contractor_id ?? undefined,
+      verifiedContractor: !!q.contractors?.verified, vat: q.vat,
       warrantyMonths: q.warranty_months, paymentTerms: q.payment_terms ?? "", durationDays: q.duration_days, exclusions: q.exclusions ?? [], validUntil: q.valid_until, notes: q.notes ?? "", sourceDocument: q.source_document_path ?? undefined,
       items: (q.quote_items ?? []).map((it: any) => ({ id: it.id, boqKey: it.boq_key, description: it.description, totalAgorot: Number(it.total_agorot), materialsAgorot: it.materials_agorot ?? undefined, laborAgorot: it.labor_agorot ?? undefined, spec: it.spec ?? undefined, unclear: it.unclear ?? undefined, note: it.note ?? undefined })),
     }));
     return {
       id: p.id, name: p.name, propertyId: p.property_id, propertyName: properties.find((x) => x.id === p.property_id)?.name ?? "", roomIds: snaps.map((s: RoomSnapshot) => s.roomId), snapshot: snaps,
       scope: p.scope, notes: p.notes ?? "", finish: p.finish, budgetAgorot: Number(p.budget_agorot), startDate: p.start_date ?? "", endDate: p.end_date ?? "",
-      photos: [...(p.project_photos ?? [])].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0)).map((x: any) => ({ id: x.id, kind: x.kind, label: x.label ?? "", dataUrl: urls.get(x.storage_path) ?? "", storagePath: x.storage_path })), photoAnalysis: null, boq, boqConfirmed: !!boqRow?.confirmed, quotes, selectedQuoteId: (p.quotes ?? []).find((q: any) => q.status === "selected")?.id ?? null,
+      photos: [...(p.project_photos ?? [])].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0)).map((x: any) => ({ id: x.id, kind: x.kind, label: x.label ?? "", dataUrl: urls.get(x.storage_path) ?? "", storagePath: x.storage_path })), photoAnalysis: null, boq, boqConfirmed: !!boqRow?.confirmed, quotes, selectedQuoteId: p.budget_forecasts?.[0]?.quote_id ?? null,
       assumptions: p.budget_forecasts?.[0]?.assumptions ?? DEFAULT_ASSUMPTIONS,
       changeOrders: (p.change_orders ?? []).map((c: any) => ({ id: c.id, title: c.title, amountAgorot: Number(c.amount_agorot), status: c.status, createdAt: c.created_at })),
       payments: (p.payments ?? []).map((x: any) => ({ id: x.id, label: x.label ?? "", amountAgorot: Number(x.amount_agorot), date: x.paid_on })),
@@ -163,9 +164,11 @@ async function saveProject(sb: SupabaseClient, userId: string, p: Project, isNew
     quantity_source: i.quantitySource, confidence: i.confidence, verification: i.verification, notes: i.notes, sort_order: n,
   })))).error);
 
-  fail("עדכון הצעות", (await sb.from("quotes").delete().eq("project_id", p.id)).error);
+  // Contractor-submitted (marketplace) quotes belong to the contractor and are never rewritten by the owner.
+  fail("עדכון הצעות", (await sb.from("quotes").delete().eq("project_id", p.id).is("contractor_id", null)).error);
   const ids = new Map<string, string>();
   for (const q of p.quotes) {
+    if (q.source === "marketplace") { ids.set(q.id, q.id); continue; }
     const id = isUuid(q.id) ? q.id : newId(); ids.set(q.id, id);
     fail("שמירת הצעה", (await sb.from("quotes").insert({ id, project_id: p.id, external_contractor_name: q.contractorName, status: p.selectedQuoteId === q.id ? "selected" : "submitted", vat: q.vat, warranty_months: q.warrantyMonths, duration_days: q.durationDays, payment_terms: q.paymentTerms, exclusions: q.exclusions, valid_until: q.validUntil, notes: q.notes, source_document_path: q.source === "external" ? q.sourceDocument ?? "pasted-text" : null })).error);
     if (q.items.length) fail("שמירת פריטי הצעה", (await sb.from("quote_items").insert(q.items.map((it) => ({ quote_id: id, boq_key: it.boqKey, description: it.description, total_agorot: it.totalAgorot, materials_agorot: it.materialsAgorot ?? null, labor_agorot: it.laborAgorot ?? null, spec: it.spec ?? null, unclear: it.unclear ?? false, note: it.note ?? null })))).error);
