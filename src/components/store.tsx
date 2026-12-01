@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { DemoRepository, emptyState } from "@/lib/repository/demo";
-import { loadProperties, syncProperties } from "@/lib/repository/cloud";
+import { loadProjects, loadProperties, syncProjects, syncProperties } from "@/lib/repository/cloud";
 import { getSupabase } from "@/lib/supabase/client";
 import type { AppState, DataRepository } from "@/lib/repository/types";
 
@@ -18,7 +18,7 @@ function localStorageOrMemory() {
 
 /**
  * Data store. Signed-out → demo repository (localStorage, fictional data).
- * Signed-in → properties/rooms load from and sync to Supabase (RLS-protected); projects remain local to this browser for now.
+ * Signed-in → properties, rooms, projects, BOQ, quotes, change orders and payments load from and sync to Supabase (RLS-protected). Photos stay local for now.
  */
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const repo = useRef<DemoRepository | null>(null);
@@ -41,7 +41,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       repo.current = new DemoRepository(storage, `renovai:user:${userId}:v1`, emptyState);
-      try { repo.current.replaceProperties(await loadProperties(sb)); if (!cancelled) setSyncError(null); }
+      try {
+        const props = await loadProperties(sb);
+        repo.current.replaceProperties(props);
+        const cloud = await loadProjects(sb, props);
+        const local = repo.current.getState().projects;
+        // keep browser-only extras (photos, analysis) for projects that exist in the cloud; upload local-only projects whose property exists
+        const merged = cloud.map((c) => { const l = local.find((x) => x.id === c.id); return l ? { ...c, photos: l.photos, photoAnalysis: l.photoAnalysis } : c; });
+        const localOnly = local.filter((l) => !cloud.some((c) => c.id === l.id) && props.some((p) => p.id === l.propertyId));
+        repo.current.replaceProjects([...merged, ...localOnly]);
+        if (localOnly.length) queue.current = queue.current.then(() => syncProjects(sb, userId, [], localOnly)).catch((e: Error) => setSyncError(`העלאת פרויקטים מקומיים נכשלה: ${e.message}`));
+        if (!cancelled) setSyncError(null);
+      }
       catch (e) { if (!cancelled) setSyncError((e as Error).message); }
       if (!cancelled) { setMode("cloud"); setState(repo.current.getState()); setReady(true); }
     }
@@ -57,13 +68,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const run = useCallback(<T,>(fn: (r: DataRepository) => T): T => {
     const r = repo.current;
     if (!r) throw new Error("המערכת עדיין נטענת");
-    const before = r.getState().properties;
+    const before = r.getState().properties, beforeP = r.getState().projects;
     const out = fn(r);
-    const after = r.getState().properties;
+    const after = r.getState().properties, afterP = r.getState().projects;
     setState(r.getState());
     const sb = getSupabase(), uid = user.current;
-    if (sb && uid && before !== after) {
-      queue.current = queue.current.then(() => syncProperties(sb, uid, before, after)).then(() => setSyncError(null)).catch((e: Error) => setSyncError(`השמירה בענן נכשלה: ${e.message}`));
+    if (sb && uid && (before !== after || beforeP !== afterP)) {
+      queue.current = queue.current.then(() => syncProperties(sb, uid, before, after)).then(() => syncProjects(sb, uid, beforeP, afterP)).then(() => setSyncError(null)).catch((e: Error) => setSyncError(`השמירה בענן נכשלה: ${e.message}`));
     }
     return out;
   }, []);

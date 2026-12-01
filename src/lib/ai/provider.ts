@@ -72,7 +72,7 @@ export class DemoAIProvider implements AIProvider {
   async extractContractorQuote({ text, contractorName }: { text: string; contractorName: string }): Promise<Quote> {
     const p = parseQuoteText(text);
     const items: QuoteItem[] = p.items.map((it, n) => ({ id: `ext-${Date.now()}-${n}`, boqKey: it.boqKey, description: it.description, totalAgorot: it.totalAgorot }));
-    return { id: `quote-ext-${Date.now()}`, contractorName, source: "external", verifiedContractor: false, items, vat: p.vat, warrantyMonths: null, paymentTerms: "לא צוין", durationDays: null, exclusions: [], validUntil: null, notes: "חולץ מטקסט שהודבק (פענוח היוריסטי, לא AI). יש לבדוק ידנית.", sourceDocument: "pasted-text" };
+    return { id: globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `quote-ext-${Date.now()}`, contractorName, source: "external", verifiedContractor: false, items, vat: p.vat, warrantyMonths: null, paymentTerms: "לא צוין", durationDays: null, exclusions: [], validUntil: null, notes: "חולץ מטקסט שהודבק (פענוח היוריסטי, לא AI). יש לבדוק ידנית.", sourceDocument: "pasted-text" };
   }
   async explainQuoteComparison({ quotes, boq }: { quotes: Quote[]; boq: BoqItem[] }) { return explainComparison(quotes, boq); }
   async explainBudgetForecast({ forecast }: { forecast: ForecastResult }) {
