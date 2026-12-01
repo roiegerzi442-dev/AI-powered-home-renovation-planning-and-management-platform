@@ -8,6 +8,7 @@
 - ✅ Landing, dashboard, properties CRUD, SVG floor plan (zoom/pan/select/vertex edit/calibration), room details
 - ✅ 7-step wizard with persisted draft, photo upload (MIME/size validated), simulated AI analysis
 - ✅ BOQ (edit/add/remove/reorder/confirm, print-to-PDF), quote comparison + pasted-text quote, forecast scenarios/sliders, calculator, price table
+- 🟡 Cloud sync: properties+rooms (Supabase, RLS) — unverified against live DB from CI; projects still local
 - 🟡 Project management (milestones, change orders, manual invoice reconciliation, payments)
 - ✅ Playwright primary journey
 

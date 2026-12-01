@@ -15,7 +15,10 @@ export class MemoryStorage implements StorageLike {
 /** Demo data lives under its own key and never mixes with real (Supabase) accounts. */
 export const DEMO_STORAGE_KEY = "renovai:demo:v1";
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now().toString(36)}-${(seq++).toString(36)}`;
+/** UUIDs so ids are valid Postgres uuid keys when synced to Supabase. */
+const uid = (p: string) => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${p}-${Date.now().toString(36)}-${(seq++).toString(36)}`);
+
+export const emptyState = (): AppState => ({ properties: [], projects: [], wizard: null, version: 1 });
 
 export const initialDemoState = (): AppState => {
   const property = createDemoProperty();
@@ -24,15 +27,17 @@ export const initialDemoState = (): AppState => {
 
 export class DemoRepository implements DataRepository {
   private state: AppState;
-  constructor(private storage: StorageLike, private key = DEMO_STORAGE_KEY) {
+  constructor(private storage: StorageLike, private key = DEMO_STORAGE_KEY, private initial: () => AppState = initialDemoState) {
     this.state = this.load();
   }
+  /** Cloud mode: replace the property list with what was loaded from the database. */
+  replaceProperties(properties: Property[]) { this.commit({ ...this.state, properties }); }
   private load(): AppState {
     try {
       const raw = this.storage.getItem(this.key);
       if (raw) { const s = JSON.parse(raw) as AppState; if (s.version === 1) return s; }
     } catch { /* corrupt storage → reseed */ }
-    return initialDemoState();
+    return this.initial();
   }
   private commit(next: AppState) {
     this.state = next;
@@ -152,6 +157,6 @@ export class DemoRepository implements DataRepository {
     return this.setProj({ ...p, changeOrders: p.changeOrders.map((c) => (c.id === id ? { ...c, status } : c)) });
   }
   saveWizard(d: WizardDraft | null) { this.commit({ ...this.state, wizard: d }); }
-  reset() { this.storage.removeItem(this.key); this.state = initialDemoState(); this.commit(this.state); }
+  reset() { this.storage.removeItem(this.key); this.state = this.initial(); this.commit(this.state); }
 }
 export { round };
