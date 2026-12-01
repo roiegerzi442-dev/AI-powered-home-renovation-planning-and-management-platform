@@ -6,7 +6,16 @@ import type { Property, Room } from "../schemas";
  * not by this code. Plan IMAGES are not stored yet (private Storage comes later); only plan dimensions are.
  * Projects/quotes are still local-only in this slice.
  */
+export const PLAN_BUCKET = "floor-plans";
+export const PHOTO_BUCKET = "project-photos";
+const PHOTO_MIMES = ["image/png", "image/jpeg", "image/webp"];
 const DEFAULT_PLAN: Property["plan"] = { widthM: 12.5, heightM: 10, source: "none", calibrated: false };
+
+/** Best-effort removal of every file under a folder (data deletion). */
+export async function removeFolder(sb: SupabaseClient, bucket: string, prefix: string) {
+  const { data } = await sb.storage.from(bucket).list(prefix);
+  if (data?.length) await sb.storage.from(bucket).remove(data.map((f) => `${prefix}/${f.name}`));
+}
 
 const fail = (what: string, e: { message: string } | null) => { if (e) throw new Error(`${what}: ${e.message}`); };
 
@@ -20,12 +29,12 @@ export async function loadProperties(sb: SupabaseClient): Promise<Property[]> {
     sb.from("rooms").select("*, room_measurements(*), room_openings(*)").in("property_id", ids),
   ]);
   fail("טעינת תכניות", e2); fail("טעינת חדרים", e3);
-  return props.map((p): Property => {
+  const out = props.map((p): Property => {
     const plan = plans?.find((x) => x.property_id === p.id);
     return {
       id: p.id, name: p.name, address: p.address, city: p.city, type: p.property_type, floor: p.floor ?? 0, totalAreaSqm: Number(p.total_area_sqm),
       roomsCount: Number(p.rooms_count ?? 1), constructionYear: p.construction_year ?? 2000, defaultCeilingHeightM: Number(p.default_ceiling_height_m ?? 2.6),
-      plan: plan ? { widthM: Number(plan.width_m), heightM: Number(plan.height_m), source: "upload", calibrated: !!plan.calibrated } : DEFAULT_PLAN,
+      plan: plan ? { widthM: Number(plan.width_m), heightM: Number(plan.height_m), source: plan.storage_path ? "upload" : "none", calibrated: !!plan.calibrated, storagePath: plan.storage_path || undefined, mimeType: plan.mime_type && plan.mime_type !== "none" ? plan.mime_type : undefined, fileName: plan.storage_path ? String(plan.storage_path).split("/").pop() : undefined } : DEFAULT_PLAN,
       rooms: (rooms ?? []).filter((r) => r.property_id === p.id).map((r): Room => {
         const m = [...(r.room_measurements ?? [])].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
         return {
@@ -38,6 +47,12 @@ export async function loadProperties(sb: SupabaseClient): Promise<Property[]> {
       history: [], documents: [],
     };
   });
+  // Short-lived signed URLs (1h) for image plans; the bucket is private so there is no public URL.
+  await Promise.all(out.filter((p) => p.plan.storagePath && p.plan.mimeType?.startsWith("image/")).map(async (p) => {
+    const { data } = await sb.storage.from(PLAN_BUCKET).createSignedUrl(p.plan.storagePath!, 3600);
+    if (data?.signedUrl) p.plan.imageDataUrl = data.signedUrl;
+  }));
+  return out;
 }
 
 async function saveRoom(sb: SupabaseClient, r: Room) {
@@ -53,7 +68,7 @@ async function saveProperty(sb: SupabaseClient, userId: string, p: Property) {
   const { error } = await sb.from("properties").upsert({ id: p.id, owner_id: userId, name: p.name, address: p.address, city: p.city, property_type: p.type, floor: p.floor, total_area_sqm: p.totalAreaSqm, rooms_count: p.roomsCount, construction_year: p.constructionYear, default_ceiling_height_m: p.defaultCeilingHeightM, updated_at: new Date().toISOString() });
   fail("שמירת נכס", error);
   fail("עדכון תכנית", (await sb.from("floor_plans").delete().eq("property_id", p.id)).error);
-  fail("שמירת תכנית", (await sb.from("floor_plans").insert({ property_id: p.id, storage_path: "", mime_type: "none", width_m: p.plan.widthM, height_m: p.plan.heightM, calibrated: p.plan.calibrated })).error);
+  fail("שמירת תכנית", (await sb.from("floor_plans").insert({ property_id: p.id, storage_path: p.plan.storagePath ?? "", mime_type: p.plan.mimeType ?? "none", width_m: p.plan.widthM, height_m: p.plan.heightM, calibrated: p.plan.calibrated })).error);
 }
 
 const sig = (x: unknown) => JSON.stringify(x);
@@ -62,7 +77,7 @@ const propSig = (p: Property) => sig({ ...p, rooms: undefined, history: undefine
 
 /** Writes only what changed between two property lists (new/changed upserted, removed deleted). */
 export async function syncProperties(sb: SupabaseClient, userId: string, prev: Property[], next: Property[]) {
-  for (const p of prev) if (!next.some((n) => n.id === p.id)) fail("מחיקת נכס", (await sb.from("properties").delete().eq("id", p.id)).error);
+  for (const p of prev) if (!next.some((n) => n.id === p.id)) { fail("מחיקת נכס", (await sb.from("properties").delete().eq("id", p.id)).error); await removeFolder(sb, PLAN_BUCKET, `${userId}/${p.id}`).catch(() => undefined); }
   for (const n of next) {
     const old = prev.find((p) => p.id === n.id);
     if (!old || propSig(old) !== propSig(n)) await saveProperty(sb, userId, n);
@@ -85,8 +100,14 @@ const DEFAULT_ASSUMPTIONS: Assumptions = { contingencyPct: 0.05, priceDriftPct: 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export async function loadProjects(sb: SupabaseClient, properties: Property[]): Promise<Project[]> {
   const { data, error } = await sb.from("renovation_projects")
-    .select("*, project_measurement_snapshots(*), bills_of_quantities(*, boq_items(*)), quotes(*, quote_items(*)), change_orders(*), payments(*), milestones(*), budget_forecasts(*)").order("created_at");
+    .select("*, project_measurement_snapshots(*), bills_of_quantities(*, boq_items(*)), quotes(*, quote_items(*)), change_orders(*), payments(*), milestones(*), budget_forecasts(*), project_photos(*)").order("created_at");
   fail("טעינת פרויקטים", error);
+  const photoPaths = (data ?? []).flatMap((p: any) => (p.project_photos ?? []).map((x: any) => x.storage_path as string));
+  const urls = new Map<string, string>();
+  if (photoPaths.length) {
+    const { data: signed } = await sb.storage.from(PHOTO_BUCKET).createSignedUrls(photoPaths, 3600);
+    for (const s of signed ?? []) if (s.path && s.signedUrl) urls.set(s.path, s.signedUrl);
+  }
   return (data ?? []).map((p: any): Project => {
     const snaps = (p.project_measurement_snapshots ?? []).map((x: any) => x.snapshot as RoomSnapshot);
     const boqRow = p.bills_of_quantities?.[0];
@@ -104,7 +125,7 @@ export async function loadProjects(sb: SupabaseClient, properties: Property[]): 
     return {
       id: p.id, name: p.name, propertyId: p.property_id, propertyName: properties.find((x) => x.id === p.property_id)?.name ?? "", roomIds: snaps.map((s: RoomSnapshot) => s.roomId), snapshot: snaps,
       scope: p.scope, notes: p.notes ?? "", finish: p.finish, budgetAgorot: Number(p.budget_agorot), startDate: p.start_date ?? "", endDate: p.end_date ?? "",
-      photos: [], photoAnalysis: null, boq, boqConfirmed: !!boqRow?.confirmed, quotes, selectedQuoteId: (p.quotes ?? []).find((q: any) => q.status === "selected")?.id ?? null,
+      photos: [...(p.project_photos ?? [])].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0)).map((x: any) => ({ id: x.id, kind: x.kind, label: x.label ?? "", dataUrl: urls.get(x.storage_path) ?? "", storagePath: x.storage_path })), photoAnalysis: null, boq, boqConfirmed: !!boqRow?.confirmed, quotes, selectedQuoteId: (p.quotes ?? []).find((q: any) => q.status === "selected")?.id ?? null,
       assumptions: p.budget_forecasts?.[0]?.assumptions ?? DEFAULT_ASSUMPTIONS,
       changeOrders: (p.change_orders ?? []).map((c: any) => ({ id: c.id, title: c.title, amountAgorot: Number(c.amount_agorot), status: c.status, createdAt: c.created_at })),
       payments: (p.payments ?? []).map((x: any) => ({ id: x.id, label: x.label ?? "", amountAgorot: Number(x.amount_agorot), date: x.paid_on })),
@@ -118,6 +139,20 @@ async function saveProject(sb: SupabaseClient, userId: string, p: Project, isNew
   fail("שמירת פרויקט", (await sb.from("renovation_projects").upsert({ id: p.id, property_id: p.propertyId, owner_id: userId, name: p.name, scope: p.scope, finish: p.finish, budget_agorot: p.budgetAgorot, start_date: p.startDate || null, end_date: p.endDate || null, status: p.status, notes: p.notes })).error);
   // Snapshots are immutable: written once, when the project is created.
   if (isNew && p.snapshot.length) fail("שמירת צילום מידות", (await sb.from("project_measurement_snapshots").insert(p.snapshot.map((s) => ({ project_id: p.id, room_id: s.roomId, snapshot: s })))).error);
+
+  // Photos are only added at project creation. SVG demo images are not uploaded (bucket accepts png/jpeg/webp only).
+  if (isNew) {
+    const rows: { project_id: string; kind: string; storage_path: string; label: string; sort_order: number }[] = [];
+    for (const [n, ph] of p.photos.entries()) {
+      if (ph.storagePath || !ph.dataUrl.startsWith("data:")) continue;
+      const blob = await (await fetch(ph.dataUrl)).blob();
+      if (!PHOTO_MIMES.includes(blob.type)) continue;
+      const path = `${userId}/${p.id}/${ph.id}.${blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg"}`;
+      fail("העלאת תמונה", (await sb.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: blob.type, upsert: true })).error);
+      rows.push({ project_id: p.id, kind: ph.kind, storage_path: path, label: ph.label, sort_order: n });
+    }
+    if (rows.length) fail("שמירת תמונות", (await sb.from("project_photos").insert(rows)).error);
+  }
 
   fail("עדכון כתב כמויות", (await sb.from("bills_of_quantities").delete().eq("project_id", p.id)).error);
   const { data: boq, error: be } = await sb.from("bills_of_quantities").insert({ project_id: p.id, confirmed: p.boqConfirmed }).select("id").single();
@@ -150,7 +185,7 @@ async function saveProject(sb: SupabaseClient, userId: string, p: Project, isNew
 const projSig = (p: Project) => sig({ ...p, photos: undefined, photoAnalysis: undefined });
 
 export async function syncProjects(sb: SupabaseClient, userId: string, prev: Project[], next: Project[]) {
-  for (const p of prev) if (!next.some((n) => n.id === p.id)) fail("מחיקת פרויקט", (await sb.from("renovation_projects").delete().eq("id", p.id)).error);
+  for (const p of prev) if (!next.some((n) => n.id === p.id)) { fail("מחיקת פרויקט", (await sb.from("renovation_projects").delete().eq("id", p.id)).error); await removeFolder(sb, PHOTO_BUCKET, `${userId}/${p.id}`).catch(() => undefined); }
   for (const n of next) {
     const old = prev.find((p) => p.id === n.id);
     if (!old || projSig(old) !== projSig(n)) await saveProject(sb, userId, n, !old);

@@ -6,7 +6,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import type { AppState, DataRepository } from "@/lib/repository/types";
 
 export type Mode = "demo" | "cloud";
-type Store = { ready: boolean; mode: Mode; syncError: string | null; state: AppState; run: <T>(fn: (r: DataRepository) => T) => T; reset: () => void };
+type Store = { ready: boolean; mode: Mode; userId: string | null; syncError: string | null; state: AppState; run: <T>(fn: (r: DataRepository) => T) => T; reset: () => void };
 const Ctx = createContext<Store | null>(null);
 const EMPTY: AppState = { properties: [], projects: [], wizard: null, version: 1 };
 
@@ -28,6 +28,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<Mode>("demo");
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
     const storage = localStorageOrMemory();
@@ -35,6 +36,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     async function boot(userId: string | null) {
       user.current = userId;
+      setUserId(userId);
       if (!userId || !sb) {
         repo.current = new DemoRepository(storage);
         if (!cancelled) { setMode("demo"); setSyncError(null); setState(repo.current.getState()); setReady(true); }
@@ -79,7 +81,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return out;
   }, []);
   const reset = useCallback(() => { if (user.current) return; repo.current?.reset(); if (repo.current) setState(repo.current.getState()); }, []);
-  const value = useMemo(() => ({ ready, mode, syncError, state, run, reset }), [ready, mode, syncError, state, run, reset]);
+  const value = useMemo(() => ({ ready, mode, userId, syncError, state, run, reset }), [ready, mode, userId, syncError, state, run, reset]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

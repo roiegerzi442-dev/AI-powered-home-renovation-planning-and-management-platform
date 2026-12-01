@@ -87,3 +87,23 @@ describe("project sync", () => {
     expect(calls).toEqual(["delete:renovation_projects"]);
   });
 });
+
+describe("photo upload to private storage", () => {
+  const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  const SVG = "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%2F%3E";
+  function withStorage() {
+    const uploads: { bucket: string; path: string; type: string }[] = [];
+    const { sb, calls } = fakeClient2();
+    const full = { ...(sb as unknown as Record<string, unknown>), storage: { from: (bucket: string) => ({ upload: async (path: string, blob: Blob) => { uploads.push({ bucket, path, type: blob.type }); return { error: null }; } }) } } as unknown as SupabaseClient;
+    return { sb: full, calls, uploads };
+  }
+  it("uploads png under <user>/<project>/ in the private bucket; skips svg demo images", async () => {
+    const { sb, calls, uploads } = withStorage();
+    const p = { ...createDemoProject(createDemoProperty()), photos: [{ id: "ph-1", kind: "current" as const, label: "a", dataUrl: PNG }, { id: "ph-2", kind: "current" as const, label: "b", dataUrl: SVG }] };
+    await syncProjects(sb, "user-1", [], [p]);
+    expect(uploads).toHaveLength(1);
+    expect(uploads[0]).toMatchObject({ bucket: "project-photos", type: "image/png" });
+    expect(uploads[0].path.startsWith(`user-1/${p.id}/`)).toBe(true);
+    expect(calls).toContain("insert:project_photos");
+  });
+});
