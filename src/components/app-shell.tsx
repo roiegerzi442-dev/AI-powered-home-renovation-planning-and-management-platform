@@ -26,7 +26,7 @@ const FUTURE = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { ready, reset } = useStore();
+  const { ready, reset, mode, syncError } = useStore();
   const [open, setOpen] = useState(false);
   const active = (href: string) => (href === "/projects" ? path === "/projects" || (path.startsWith("/projects/") && !path.startsWith("/projects/new")) : path === href || path.startsWith(href + "/"));
 
@@ -69,12 +69,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="min-w-0 flex-1">
         <header className="no-print sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-2.5 backdrop-blur">
           <button className="rounded-lg p-2 hover:bg-slate-100 lg:hidden" onClick={() => setOpen(true)} aria-label="פתיחת תפריט"><Menu /></button>
-          <Badge tone="warning" data-testid="demo-badge">מצב הדגמה</Badge>
-          <p className="hidden text-xs text-slate-500 sm:block">נתונים בדיוניים · מחירים להמחשה בלבד · AI מדומה</p>
+          {mode === "demo" ? <Badge tone="warning" data-testid="demo-badge">מצב הדגמה</Badge> : <Badge tone="success" data-testid="cloud-badge">מחובר · נכסים נשמרים בענן</Badge>}
+          <p className="hidden text-xs text-slate-500 sm:block">{mode === "demo" ? "נתונים בדיוניים · מחירים להמחשה בלבד · AI מדומה" : "פרויקטים והצעות עדיין מקומיים בדפדפן · מחירים להמחשה · AI מדומה"}</p>
           <div className="flex-1" />
-          <Button size="sm" variant="ghost" onClick={() => { if (confirm("לאפס את נתוני ההדגמה למצב ההתחלתי?")) reset(); }}><RotateCcw className="h-4 w-4" aria-hidden /> איפוס הדגמה</Button>
+          {mode === "demo" && <Button size="sm" variant="ghost" onClick={() => { if (confirm("לאפס את נתוני ההדגמה למצב ההתחלתי?")) reset(); }}><RotateCcw className="h-4 w-4" aria-hidden /> איפוס הדגמה</Button>}
         </header>
-        <main className="mx-auto max-w-7xl p-4 sm:p-6">{ready ? children : <Spinner />}</main>
+        <main className="mx-auto max-w-7xl p-4 sm:p-6">{syncError && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-danger-50 p-3 text-sm text-red-900">{syncError}</div>}{ready ? children : <Spinner />}</main>
       </div>
     </div>
   );
