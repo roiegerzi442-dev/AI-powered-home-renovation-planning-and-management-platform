@@ -1,7 +1,7 @@
 # Floor-plan room detection service
 
 Python (FastAPI + OpenCV). Takes a PNG/JPG floor plan, returns room **candidates** as normalized 0–1 polygons.
-Original implementation (threshold → close wall gaps → connected components). No third-party code copied.
+Original implementation: keep long straight strokes + double-line walls, bridge door gaps, connected components of free space. No third-party code copied.
 
 ## Run locally
 ```
