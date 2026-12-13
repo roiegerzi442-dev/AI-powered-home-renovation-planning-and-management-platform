@@ -19,6 +19,7 @@ SOLID_WALL_THICKNESS = 0.0045  # thinnest wall kept once solid style is chosen
 SOLID_MIN_LEN = 0.03     # shortest straight run (windows split walls into short pieces)
 SPAN_MIN_LEN = 0.03      # window/closed-door lines may be short
 SOLID_MIN_EXTENT = 0.04  # connected wall pieces smaller than this are text/symbols
+FLOATING_MARK_MAX_EXTENT = 0.12  # an isolated wall group shorter than this share of the plan side is a label, not a wall
 SOLID_MIN_TOTAL = 1.0    # solid style needs wall length >= 1x plan side
 ENVELOPE_GAP = 0.3       # openings in the outer wall up to this share of the plan side are sealed
 DOUBLE_MIN_LEN = 0.07   # double-line walls may be shorter
@@ -111,10 +112,32 @@ def _solid_walls(ink: np.ndarray, side: int) -> np.ndarray | None:
     if _bars(ink, probe, side * SOLID_MIN_LEN, side * SOLID_MIN_EXTENT).sum() / 255.0 / probe < SOLID_MIN_TOTAL * side:
         return None
     bars = _bars(ink, max(3, int(side * SOLID_WALL_THICKNESS)), side * SOLID_MIN_LEN, side * SOLID_MIN_EXTENT)
-    return cv2.bitwise_or(bars, _spanning_lines(ink, bars, side))
+    spans, _ = _spanning_lines(ink, bars, side)
+    return cv2.bitwise_or(bars, spans)
 
 
-def _spanning_lines(ink: np.ndarray, bars: np.ndarray, side: int) -> np.ndarray:
+def _drop_floating_marks(walls: np.ndarray, side: int) -> np.ndarray:
+    """Bold room labels and thick symbols can look like wall bars but float in the middle of a room. A real short wall
+    piece (between two windows, a jamb or corner post) lies within a door-gap of a longer wall; keep only pieces that
+    are long themselves or lie right beside one (within that distance)."""
+    n, lab, st, _ = cv2.connectedComponentsWithStats(walls, connectivity=8)
+    keep = {i for i in range(1, n) if max(st[i, cv2.CC_STAT_WIDTH], st[i, cv2.CC_STAT_HEIGHT]) >= side * FLOATING_MARK_MAX_EXTENT}
+    if not keep:
+        return walls
+    r = int(side * DOOR_GAP)
+    box = np.ones((2 * r + 1, 2 * r + 1), np.uint8)
+    for _ in range(1):  # one hop only: chaining would let a row of letters hang off a wall
+        near = cv2.dilate(np.isin(lab, list(keep)).astype(np.uint8) * 255, box)
+        grown = {i for i in range(1, n) if i not in keep and near[lab == i].any()}
+        if not grown:
+            break
+        keep |= grown
+    out = np.zeros_like(walls)
+    out[np.isin(lab, list(keep))] = 255
+    return out
+
+
+def _spanning_lines(ink: np.ndarray, bars: np.ndarray, side: int) -> tuple[np.ndarray, np.ndarray]:
     """Windows and closed doors are drawn as thin straight lines (often 2-3 parallel ones) that fill a gap BETWEEN two
     wall ends. A thin straight line touching solid wall material at BOTH ends is therefore part of the wall line.
     Furniture, stair treads, dimension lines and door-swing arcs touch walls at most at one end, so they stay out.
@@ -144,13 +167,14 @@ def _spanning_lines(ink: np.ndarray, bars: np.ndarray, side: int) -> np.ndarray:
             ends = [(xs[ys == ys.min()].mean(), ys.min()), (xs[ys == ys.max()].mean(), ys.max())]
         if all(near[int(round(y)), int(round(x))] for x, y in ends):
             out[ys, xs] = 255
+    lines = out.copy()
     # Attach the short blocks those lines end on.
     touched = cv2.bitwise_and(pieces, cv2.dilate(out, np.ones((reach * 2 + 1, reach * 2 + 1), np.uint8)))
     n, lab, _, _ = cv2.connectedComponentsWithStats(pieces, connectivity=8)
     for i in np.unique(lab[touched > 0]):
         if i:
             out[lab == i] = 255
-    return out
+    return out, lines
 
 
 def _bridge_gaps(walls: np.ndarray, side: int) -> np.ndarray:
@@ -205,7 +229,7 @@ def detect_rooms(gray: np.ndarray) -> DetectionResult:
     #    partitions while ignoring single-line furniture edges.
     solid = _solid_walls(ink, side)
     if solid is not None:
-        walls = solid  # plan draws walls as thick filled bars: the cleanest signal, furniture is thin
+        walls = _drop_floating_marks(solid, side)  # plan draws walls as thick filled bars: the cleanest signal, furniture is thin
     else:
         walls = cv2.bitwise_or(_long_lines(ink, side * WALL_MIN_LEN), _double_lines(ink, side))
 
