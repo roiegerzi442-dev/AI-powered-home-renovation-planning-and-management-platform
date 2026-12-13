@@ -17,6 +17,7 @@ TARGET_SIDE = 1200       # small images are upscaled to about this
 SOLID_PROBE_THICKNESS = 0.006  # decides whether walls are drawn solid
 SOLID_WALL_THICKNESS = 0.0045  # thinnest wall kept once solid style is chosen
 SOLID_MIN_LEN = 0.03     # shortest straight run (windows split walls into short pieces)
+SPAN_MIN_LEN = 0.03      # window/closed-door lines may be short
 SOLID_MIN_EXTENT = 0.04  # connected wall pieces smaller than this are text/symbols
 SOLID_MIN_TOTAL = 1.0    # solid style needs wall length >= 1x plan side
 ENVELOPE_GAP = 0.3       # openings in the outer wall up to this share of the plan side are sealed
@@ -24,7 +25,7 @@ DOUBLE_MIN_LEN = 0.07   # double-line walls may be shorter
 WALL_PAIR_GAP = 0.016    # max distance between the two lines of a drawn wall (share of plan side)
 WALL_MIN_LEN = 0.11       # straight strokes shorter than 10% of the plan side are not walls
 DOOR_GAP = 0.08          # openings up to 8% of the plan side are bridged
-RECT_FILL = 0.9          # contour filling >=90% of its bounding box is treated as a rectangle
+RECT_FILL = 0.95          # contour filling >=90% of its bounding box is treated as a rectangle
 MIN_ROOM_FRACTION = 0.004  # ignore regions smaller than 0.4% of the plan
 MAX_ROOM_FRACTION = 0.9    # the outside background touches the border and is excluded separately
 
@@ -101,7 +102,31 @@ def _solid_walls(ink: np.ndarray, side: int) -> np.ndarray | None:
     # Enough thick wall to enclose a plan (about one plan-side of wall length) => walls are drawn solid.
     if _bars(ink, probe, side * SOLID_MIN_LEN, side * SOLID_MIN_EXTENT).sum() / 255.0 / probe < SOLID_MIN_TOTAL * side:
         return None
-    return _bars(ink, max(3, int(side * SOLID_WALL_THICKNESS)), side * SOLID_MIN_LEN, side * SOLID_MIN_EXTENT)
+    bars = _bars(ink, max(3, int(side * SOLID_WALL_THICKNESS)), side * SOLID_MIN_LEN, side * SOLID_MIN_EXTENT)
+    return cv2.bitwise_or(bars, _spanning_lines(ink, bars, side))
+
+
+def _spanning_lines(ink: np.ndarray, bars: np.ndarray, side: int) -> np.ndarray:
+    """Windows and closed doors are drawn as thin straight lines that fill a gap BETWEEN two wall ends.
+    A thin straight line touching a solid wall at BOTH ends is therefore part of the wall line. Furniture,
+    stair treads, dimension lines and door-swing arcs touch walls at most at one end, so they stay out."""
+    reach = max(5, int(side * 0.006))
+    near = cv2.dilate(bars, np.ones((reach * 2 + 1, reach * 2 + 1), np.uint8))
+    thin = cv2.subtract(_long_lines(ink, side * SPAN_MIN_LEN), bars)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(thin, connectivity=8)
+    out = np.zeros_like(bars)
+    for i in range(1, n):
+        w, h = st[i, cv2.CC_STAT_WIDTH], st[i, cv2.CC_STAT_HEIGHT]
+        if min(w, h) > max(8, side * 0.02):
+            continue  # not a straight stroke
+        ys, xs = np.nonzero(lab == i)
+        if w >= h:
+            ends = [(xs.min(), ys[xs == xs.min()].mean()), (xs.max(), ys[xs == xs.max()].mean())]
+        else:
+            ends = [(xs[ys == ys.min()].mean(), ys.min()), (xs[ys == ys.max()].mean(), ys.max())]
+        if all(near[int(round(y)), int(round(x))] for x, y in ends):
+            out[ys, xs] = 255
+    return out
 
 
 def _double_lines(ink: np.ndarray, side: int) -> np.ndarray:
@@ -190,10 +215,34 @@ def detect_rooms(gray: np.ndarray) -> DetectionResult:
 
 
 def _simplify(contour: np.ndarray) -> np.ndarray:
-    """Rooms are almost always rectangles: if the contour fills its bounding box, return the box."""
+    """Rooms are almost always rectangles or rectilinear: return the bounding box when the contour fills it,
+    otherwise a simplified polygon whose near-horizontal/vertical edges are snapped to true axes."""
     area = cv2.contourArea(contour)
     x, y, bw, bh = cv2.boundingRect(contour)
     if bw * bh > 0 and area / float(bw * bh) >= RECT_FILL:
         return np.array([[x, y], [x + bw, y], [x + bw, y + bh], [x, y + bh]])
     eps = 0.006 * cv2.arcLength(contour, True)
-    return cv2.approxPolyDP(contour, eps, True).reshape(-1, 2)
+    poly = cv2.approxPolyDP(contour, eps, True).reshape(-1, 2).astype(float)
+    snapped = _snap_axes(poly, tol=max(bw, bh) * 0.03)
+    return snapped if snapped is not None and abs(_area(snapped) - _area(poly)) <= 0.1 * max(_area(poly), 1.0) else poly
+
+
+def _area(p: np.ndarray) -> float:
+    x, y = p[:, 0], p[:, 1]
+    return abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))) / 2.0
+
+
+def _snap_axes(poly: np.ndarray, tol: float) -> np.ndarray | None:
+    p = poly.copy()
+    n = len(p)
+    for i in range(n):
+        a, b = p[i], p[(i + 1) % n]
+        if abs(a[1] - b[1]) <= tol and abs(a[0] - b[0]) > tol:      # near-horizontal edge
+            m = (a[1] + b[1]) / 2.0
+            p[i][1] = p[(i + 1) % n][1] = m
+        elif abs(a[0] - b[0]) <= tol and abs(a[1] - b[1]) > tol:    # near-vertical edge
+            m = (a[0] + b[0]) / 2.0
+            p[i][0] = p[(i + 1) % n][0] = m
+    keep = [i for i in range(n) if np.hypot(*(p[i] - p[(i + 1) % n])) > 1e-6]  # drop duplicate points
+    p = p[keep]
+    return p if len(p) >= 3 else None
