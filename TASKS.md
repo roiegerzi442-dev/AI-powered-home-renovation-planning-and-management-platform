@@ -13,6 +13,6 @@
 - ✅ Playwright primary journey
 
 ## Phase 2 — Real backend: 🟡 SQL schema + RLS draft only (unverified); no auth, no SupabaseRepository, no storage
-## Phase 3 — Live AI: 🟡 automatic room detection from plan images (OpenCV service `services/floorplan` + `/api/floorplan/detect`, candidates only, needs deploy + env vars); all other AI features still simulated
+## Phase 3 — Live AI: 🟡 3D view of rooms (three.js, demo illustration); automatic room detection from plan images (OpenCV service `services/floorplan` + `/api/floorplan/detect`, candidates only, needs deploy + env vars); all other AI features still simulated
 ## Phase 4 — Contractor marketplace: ⬜ (routes marked "בקרוב")
 ## Phase 5 — Advanced: 🟡 forecast/change orders in demo; assistant, invoice AI, market aggregation ⬜

@@ -14,6 +14,12 @@ import numpy as np
 
 MAX_SIDE = 1600          # upper bound on work resolution (px) — bounds CPU/memory
 TARGET_SIDE = 1200       # small images are upscaled to about this
+SOLID_PROBE_THICKNESS = 0.006  # decides whether walls are drawn solid
+SOLID_WALL_THICKNESS = 0.0045  # thinnest wall kept once solid style is chosen
+SOLID_MIN_LEN = 0.03     # shortest straight run (windows split walls into short pieces)
+SOLID_MIN_EXTENT = 0.04  # connected wall pieces smaller than this are text/symbols
+SOLID_MIN_TOTAL = 1.0    # solid style needs wall length >= 1x plan side
+ENVELOPE_GAP = 0.3       # openings in the outer wall up to this share of the plan side are sealed
 DOUBLE_MIN_LEN = 0.07   # double-line walls may be shorter
 WALL_PAIR_GAP = 0.016    # max distance between the two lines of a drawn wall (share of plan side)
 WALL_MIN_LEN = 0.11       # straight strokes shorter than 10% of the plan side are not walls
@@ -53,11 +59,49 @@ def _line_kernel(length: int, horizontal: bool) -> np.ndarray:
     return cv2.getStructuringElement(cv2.MORPH_RECT, (length, 1) if horizontal else (1, length))
 
 
+def _envelope_outline(walls: np.ndarray, side: int, thickness: int) -> np.ndarray:
+    if not walls.any():
+        return np.zeros_like(walls)
+    big = int(side * ENVELOPE_GAP) | 1
+    padded = cv2.copyMakeBorder(walls, big, big, big, big, cv2.BORDER_CONSTANT, value=0)
+    closed = cv2.morphologyEx(padded, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (big, big)))
+    # Fill the inside: whatever the border cannot reach is part of the building.
+    h, w = closed.shape
+    flood = closed.copy()
+    ff_mask = np.zeros((h + 2, w + 2), np.uint8)
+    cv2.floodFill(flood, ff_mask, (0, 0), 255)
+    filled = cv2.bitwise_or(closed, cv2.bitwise_not(flood))
+    outline = cv2.subtract(filled, cv2.erode(filled, np.ones((thickness, thickness), np.uint8)))
+    return outline[big:-big, big:-big]
+
+
 def _long_lines(ink: np.ndarray, length: float) -> np.ndarray:
     return cv2.bitwise_or(
         cv2.morphologyEx(ink, cv2.MORPH_OPEN, _line_kernel(length, True)),
         cv2.morphologyEx(ink, cv2.MORPH_OPEN, _line_kernel(length, False)),
     )
+
+
+def _bars(ink: np.ndarray, size: int, min_len: float, min_extent: float) -> np.ndarray:
+    """Thick straight bars; short pieces (letters, symbols) are dropped by an extent filter.
+    Windows split real walls into pieces, so min_len must stay small."""
+    thick = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((size, size), np.uint8))
+    bars = _long_lines(thick, min_len)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(bars, connectivity=8)
+    out = np.zeros_like(bars)
+    for i in range(1, n):
+        if max(st[i, cv2.CC_STAT_WIDTH], st[i, cv2.CC_STAT_HEIGHT]) >= min_extent:
+            out[lab == i] = 255
+    return out
+
+
+def _solid_walls(ink: np.ndarray, side: int) -> np.ndarray | None:
+    """Thick, long, straight bars. Returns None when the plan has no such wall network (hollow/thin walls)."""
+    probe = max(3, int(side * SOLID_PROBE_THICKNESS))
+    # Enough thick wall to enclose a plan (about one plan-side of wall length) => walls are drawn solid.
+    if _bars(ink, probe, side * SOLID_MIN_LEN, side * SOLID_MIN_EXTENT).sum() / 255.0 / probe < SOLID_MIN_TOTAL * side:
+        return None
+    return _bars(ink, max(3, int(side * SOLID_WALL_THICKNESS)), side * SOLID_MIN_LEN, side * SOLID_MIN_EXTENT)
 
 
 def _double_lines(ink: np.ndarray, side: int) -> np.ndarray:
@@ -95,7 +139,11 @@ def detect_rooms(gray: np.ndarray) -> DetectionResult:
     # 2. Walls = (a) long straight strokes (text/furniture/ticks are short or curved) plus
     #    (b) shorter DOUBLE lines (two parallel strokes close together = a drawn wall), which keeps short
     #    partitions while ignoring single-line furniture edges.
-    walls = cv2.bitwise_or(_long_lines(ink, side * WALL_MIN_LEN), _double_lines(ink, side))
+    solid = _solid_walls(ink, side)
+    if solid is not None:
+        walls = solid  # plan draws walls as thick filled bars: the cleanest signal, furniture is thin
+    else:
+        walls = cv2.bitwise_or(_long_lines(ink, side * WALL_MIN_LEN), _double_lines(ink, side))
 
     # 3. Bridge door/window openings: close collinear gaps up to ~a door width, along each axis separately
     #    (so walls are extended straight, not blobbed).
@@ -107,6 +155,9 @@ def detect_rooms(gray: np.ndarray) -> DetectionResult:
     # Thicken slightly so hairline walls become watertight.
     k = max(3, int(side * 0.004) | 1)
     walls = cv2.dilate(walls, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
+    # Seal the building envelope: wide window/patio-door runs leave the outer wall open, which would merge
+    # open-plan rooms with the outdoors. Close the whole silhouette with a big kernel and add its outline as a wall.
+    walls = cv2.bitwise_or(walls, _envelope_outline(walls, side, k))
 
     # 4. Free space components = room candidates.
     free = cv2.bitwise_not(walls)
@@ -144,5 +195,5 @@ def _simplify(contour: np.ndarray) -> np.ndarray:
     x, y, bw, bh = cv2.boundingRect(contour)
     if bw * bh > 0 and area / float(bw * bh) >= RECT_FILL:
         return np.array([[x, y], [x + bw, y], [x + bw, y + bh], [x, y + bh]])
-    eps = 0.015 * cv2.arcLength(contour, True)
+    eps = 0.006 * cv2.arcLength(contour, True)
     return cv2.approxPolyDP(contour, eps, True).reshape(-1, 2)
