@@ -19,7 +19,7 @@ export interface DataRepository {
   /** Sets/replaces the floor plan. Changing real-world size recomputes all room metrics and marks rooms unverified (never silently trusted). */
   setPlan(propertyId: string, plan: Property["plan"]): Property;
   updateRoom(propertyId: string, roomId: string, patch: RoomPatch): Room;
-  addRoom(propertyId: string, room: Pick<Room, "name" | "type" | "polygon" | "ceilingHeightM">): Room;
+  addRoom(propertyId: string, room: Pick<Room, "name" | "type" | "polygon" | "ceilingHeightM"> & { verification?: Room["verification"] }): Room;
   deleteRoom(propertyId: string, roomId: string): void;
   createProject(input: NewProjectInput): Project;
   updateProject(id: string, patch: Partial<Project>): Project;
