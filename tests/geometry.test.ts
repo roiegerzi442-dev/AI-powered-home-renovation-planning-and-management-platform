@@ -55,3 +55,17 @@ describe("money & VAT", () => {
   it("VAT add/strip", () => { expect(addVat(ils(28500))).toBe(ils(33630)); expect(stripVat(ils(33630))).toBe(ils(28500)); });
   it("formats ILS", () => expect(formatILS(ils(35000))).toContain("35,000"));
 });
+
+import { wallSegments, sunDirection } from "@/lib/house3d";
+describe("3D view helpers", () => {
+  const sq = (x0: number, x1: number, h: number) => ({ id: `r${x0}`, polygon: [{ x: x0, y: 0 }, { x: x1, y: 0 }, { x: x1, y: 1 }, { x: x0, y: 1 }], ceilingHeightM: h }) as never;
+  it("draws a wall shared by two rooms once, with the taller height", () => {
+    const segs = wallSegments([sq(0, 0.5, 2.5), sq(0.5, 1, 3)], { widthM: 10, heightM: 8 });
+    expect(segs).toHaveLength(7); // 4 + 4 edges, 1 shared
+    expect(segs.find((s) => s.x1 === 5 && s.x2 === 5 && s.length === 8)?.heightM).toBe(3);
+  });
+  it("sun is low at the edges of the day and highest at midday", () => {
+    expect(sunDirection(13).y).toBeGreaterThan(sunDirection(7).y);
+    expect(sunDirection(13).intensity).toBeGreaterThan(sunDirection(19).intensity);
+  });
+});

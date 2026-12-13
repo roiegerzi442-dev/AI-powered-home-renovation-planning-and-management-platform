@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import { use, useState } from "react";
-import { FileUp, ListChecks, Map, Plus, ScanLine, Trash2 } from "lucide-react";
+import { Box, FileUp, ListChecks, Map, Plus, ScanLine, Trash2 } from "lucide-react";
 import { useStore } from "@/components/store";
 import { FloorPlan } from "@/components/floor-plan";
+import dynamic from "next/dynamic";
 import { RoomPanel } from "@/components/room-panel";
 import { PropertyFormView } from "@/components/property-form";
 import { Badge, Button, Card, EmptyState, Field, Input, Notice, PageHeader, TableWrap, Td, Th } from "@/components/ui";
@@ -15,7 +16,9 @@ import { getSupabase } from "@/lib/supabase/client";
 import { PLAN_BUCKET } from "@/lib/repository/cloud";
 import { ROOM_TYPE_LABEL } from "@/lib/schemas";
 
-type Tab = "plan" | "list" | "original";
+const House3D = dynamic(() => import("@/components/house-3d").then((m) => m.House3D), { ssr: false, loading: () => <p className="p-6 text-sm text-slate-500">טוען תצוגת 3D…</p> });
+
+type Tab = "plan" | "3d" | "list" | "original";
 
 export default function PropertyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -80,7 +83,7 @@ export default function PropertyPage({ params }: { params: Promise<{ id: string 
       {editInfo && <Card className="mb-6"><PropertyFormView defaults={property} submitLabel="שמירת שינויים" onSubmit={(v) => guard(() => { run((r) => r.updateProperty(id, v)); setEditInfo(false); }, "הפרטים נשמרו")} /></Card>}
 
       <div role="tablist" aria-label="תצוגות נכס" className="mb-4 flex gap-1 rounded-xl bg-white p-1 shadow-card w-fit">
-        {([["plan", "תכנית אינטראקטיבית", Map], ["list", "רשימת חדרים", ListChecks], ["original", "תכנית מקורית", ScanLine]] as const).map(([t, l, Icon]) => (
+        {([["plan", "תכנית אינטראקטיבית", Map], ["3d", "תצוגת 3D", Box], ["list", "רשימת חדרים", ListChecks], ["original", "תכנית מקורית", ScanLine]] as const).map(([t, l, Icon]) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold", tab === t ? "bg-brand text-white" : "text-slate-600 hover:bg-slate-50")}><Icon className="h-4 w-4" aria-hidden />{l}</button>
         ))}
       </div>
@@ -100,6 +103,7 @@ export default function PropertyPage({ params }: { params: Promise<{ id: string 
               </div>
             </Card>
           )}
+          {tab === "3d" && (property.rooms.length ? <House3D rooms={property.rooms} plan={property.plan} selectedIds={sel} onSelect={setSel} /> : <EmptyState title="אין חדרים להצגה בתלת־ממד" />)}
           {tab === "list" && (
             <Card><TableWrap><table className="w-full" data-testid="rooms-table"><thead><tr><Th>חדר</Th><Th>סוג</Th><Th>שטח</Th><Th>היקף</Th><Th>תקרה</Th><Th>סטטוס</Th><Th><span className="sr-only">פעולות</span></Th></tr></thead>
               <tbody>{property.rooms.map((r) => (
