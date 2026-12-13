@@ -125,3 +125,67 @@ def test_polygons_are_snapped_to_axes():
     poly = max(res.rooms, key=lambda r: r.area_fraction).polygon
     xs, ys = {round(p[0], 3) for p in poly}, {round(p[1], 3) for p in poly}
     assert len(xs) == 2 and len(ys) == 2
+
+
+def _label(img, text, x, y):
+    cv2.putText(img, text, (x, y), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 2)
+
+
+def _bbox(room):
+    xs = [p[0] for p in room.polygon]; ys = [p[1] for p in room.polygon]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def test_open_doorway_wider_than_a_door_still_separates_two_rooms():
+    """Two rooms joined by a wide opening (no door gap can be bridged) must not become one big room."""
+    img = np.full((600, 1000, 3), 255, np.uint8)
+    cv2.rectangle(img, (50, 50), (950, 550), (0, 0, 0), 10)
+    cv2.line(img, (500, 50), (500, 190), (0, 0, 0), 10)    # partition wall with a 170 px opening
+    cv2.line(img, (500, 360), (500, 550), (0, 0, 0), 10)
+    _label(img, "KITCHEN 8x10", 200, 300)
+    _label(img, "PARKING 10x12", 650, 300)
+    res = detect_rooms(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
+    left = [r for r in res.rooms if _bbox(r)[2] < 0.56]
+    right = [r for r in res.rooms if _bbox(r)[0] > 0.44]
+    assert left and right
+    # The border between them is one straight vertical line: no room reaches across the partition.
+    assert all(_bbox(r)[2] <= 0.56 for r in left) and all(_bbox(r)[0] >= 0.44 for r in right)
+
+
+def test_narrow_corridor_between_rooms_survives_and_is_a_passage():
+    """A corridor narrower than a door gap must not be filled in as wall; an unlabelled one is flagged a passage."""
+    img = np.full((700, 1000, 3), 255, np.uint8)
+    cv2.rectangle(img, (50, 50), (950, 650), (0, 0, 0), 10)
+    cv2.line(img, (50, 280), (950, 280), (0, 0, 0), 10)     # row of rooms above
+    cv2.line(img, (50, 360), (950, 360), (0, 0, 0), 10)     # row of rooms below; corridor between (80 px)
+    cv2.line(img, (500, 50), (500, 280), (0, 0, 0), 10)
+    cv2.line(img, (500, 360), (500, 650), (0, 0, 0), 10)
+    _label(img, "BED ROOM 10x12", 120, 180)
+    _label(img, "BED ROOM 10x12", 560, 180)
+    _label(img, "KITCHEN 8x10", 120, 520)
+    _label(img, "DINING 10x12", 560, 520)
+    res = detect_rooms(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
+    passages = [r for r in res.rooms if r.kind == "passage"]
+    assert len(passages) == 1
+    x0, y0, x1, y1 = _bbox(passages[0])
+    assert x1 - x0 > 0.7 and y1 - y0 < 0.2      # long and thin, spanning the plan
+    assert len([r for r in res.rooms if r.kind == "room"]) == 4
+
+
+def test_labelled_space_is_never_a_passage():
+    res = detect_rooms(cv2.cvtColor(_hall_plan(labelled=True), cv2.COLOR_BGR2GRAY))
+    assert all(r.kind == "room" for r in res.rooms)
+
+
+def _hall_plan(labelled: bool):
+    img = np.full((700, 1000, 3), 255, np.uint8)
+    cv2.rectangle(img, (50, 50), (950, 650), (0, 0, 0), 10)
+    cv2.line(img, (50, 280), (950, 280), (0, 0, 0), 10)
+    cv2.line(img, (50, 360), (950, 360), (0, 0, 0), 10)
+    cv2.line(img, (500, 50), (500, 280), (0, 0, 0), 10)
+    cv2.line(img, (500, 360), (500, 650), (0, 0, 0), 10)
+    for t, x, y in (("BED ROOM 10x12", 120, 180), ("BED ROOM 10x12", 560, 180), ("KITCHEN 8x10", 120, 520), ("DINING 10x12", 560, 520)):
+        _label(img, t, x, y)
+    if labelled:
+        _label(img, "HALL 4x30", 400, 335)
+    return img
