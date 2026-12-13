@@ -47,7 +47,7 @@ export const propertySchema = z.object({
   roomsCount: z.number().min(1).max(30),
   constructionYear: z.number().int().min(1900).max(2100),
   defaultCeilingHeightM: z.number().min(1.8).max(6),
-  plan: z.object({ widthM: z.number().positive(), heightM: z.number().positive(), source: z.enum(["demo", "upload", "none"]), fileName: z.string().optional(), calibrated: z.boolean(), imageDataUrl: z.string().optional() }),
+  plan: z.object({ widthM: z.number().positive(), heightM: z.number().positive(), source: z.enum(["demo", "upload", "none"]), fileName: z.string().optional(), calibrated: z.boolean(), imageDataUrl: z.string().optional(), storagePath: z.string().optional(), mimeType: z.string().optional() }),
   rooms: z.array(roomSchema),
   history: z.array(z.object({ date: z.string(), title: z.string(), description: z.string() })),
   documents: z.array(z.object({ name: z.string(), kind: z.string() })).default([]),
@@ -70,7 +70,7 @@ export const quoteItemSchema = z.object({
   spec: z.string().optional(), note: z.string().optional(), unclear: z.boolean().optional(),
 });
 export const quoteSchema = z.object({
-  id: z.string(), contractorName: z.string().min(1), source: z.enum(["marketplace_demo", "external"]), verifiedContractor: z.boolean().default(false),
+  id: z.string(), contractorName: z.string().min(1), source: z.enum(["marketplace_demo", "external", "marketplace"]), verifiedContractor: z.boolean().default(false), contractorId: z.string().optional(),
   items: z.array(quoteItemSchema), vat: z.enum(["included", "excluded", "unspecified"]),
   warrantyMonths: z.number().int().nonnegative().nullable(), paymentTerms: z.string(), durationDays: z.number().int().positive().nullable(),
   exclusions: z.array(z.string()), validUntil: z.string().nullable(), notes: z.string().default(""), sourceDocument: z.string().optional(),
@@ -95,7 +95,7 @@ export type ChangeOrder = z.infer<typeof changeOrderSchema>;
 export type Assumptions = z.infer<typeof assumptionsSchema>;
 
 export type RoomSnapshot = { roomId: string; name: string; type: RoomType; areaSqm: number; perimeterM: number; lengthM: number; widthM: number; ceilingHeightM: number; grossWallSqm: number; netWallSqm: number; openings: Room["openings"]; verification: Room["verification"]; takenAt: string };
-export type ProjectPhoto = { id: string; kind: "current" | "inspiration"; label: string; dataUrl: string };
+export type ProjectPhoto = { id: string; kind: "current" | "inspiration"; label: string; dataUrl: string; storagePath?: string };
 export type Milestone = { id: string; title: string; dueDate: string; done: boolean };
 export type Payment = { id: string; label: string; amountAgorot: number; date: string };
 export type Project = {

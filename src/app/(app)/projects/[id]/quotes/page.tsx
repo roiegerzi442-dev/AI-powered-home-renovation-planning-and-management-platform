@@ -1,12 +1,15 @@
 "use client";
-import { use, useMemo, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Check, ClipboardPaste, Lightbulb, Send, ShieldAlert } from "lucide-react";
 import { useStore } from "@/components/store";
 import { useProject } from "@/lib/hooks/use-project";
 import { CompareChart } from "@/components/charts";
 import { Badge, Button, Card, CardTitle, Field, Input, Notice, TableWrap, Td, Textarea, Th } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { buildQuoteRequestShare } from "@/lib/authz";
+import { buildQuoteRequestShare, buildRequestPayload } from "@/lib/authz";
+import { getSupabase } from "@/lib/supabase/client";
+import { closeRequest, getProjectRequest, publishRequest } from "@/lib/marketplace";
 import { demoQuotesForBoq } from "@/lib/demo-data";
 import { getAIProvider } from "@/lib/ai/provider";
 import { compareQuotes, explainComparison, questionsForContractor } from "@/lib/quotes";
@@ -17,7 +20,9 @@ const VAT_LABEL = { included: 'כולל מע"מ', excluded: 'לא כולל מע"
 
 export default function QuotesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { state, run } = useStore();
+  const { state, run, mode, userId } = useStore();
+  const [request, setRequest] = useState<{ id: string; status: string } | null>(null);
+  const [pubMsg, setPubMsg] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const { project, property } = useProject(id);
   const [approved, setApproved] = useState<string[]>([]);
   const [shareFloor, setShareFloor] = useState(false);
@@ -27,6 +32,7 @@ export default function QuotesPage({ params }: { params: Promise<{ id: string }>
   const [err, setErr] = useState<string | null>(null);
   const [showShare, setShowShare] = useState(false);
 
+  useEffect(() => { const sb = getSupabase(); if (mode === "cloud" && sb) getProjectRequest(sb, id).then(setRequest).catch(() => undefined); }, [mode, id]);
   const cmp = useMemo(() => (project && project.quotes.length ? compareQuotes(project.quotes, project.boq, { unclearFactor: project.assumptions.unclearFactor }) : null), [project]);
   if (!project || !property) return null;
   void state;
@@ -56,10 +62,23 @@ export default function QuotesPage({ params }: { params: Promise<{ id: string }>
             <div><p className="font-bold">תמונות לשיתוף (רק מה שתאשרו):</p>{currentPhotos.length ? currentPhotos.map((p) => (<label key={p.id} className="me-4 inline-flex items-center gap-2"><input type="checkbox" className="accent-brand" checked={approved.includes(p.id)} onChange={() => setApproved(approved.includes(p.id) ? approved.filter((x) => x !== p.id) : [...approved, p.id])} />{p.label}</label>)) : <span className="text-slate-500">אין תמונות מצב קיים</span>}</div>
             <label className="inline-flex items-center gap-2"><input type="checkbox" className="accent-brand" checked={shareFloor} onChange={() => setShareFloor(!shareFloor)} />שיתוף תכנית הקומה המלאה (ברירת מחדל: לא)</label>
             <p className="text-xs text-slate-500">אינו משותף: כתובת מדויקת, תכנית מלאה (ללא הסכמה), תמונות של חדרים לא קשורים, פרטים אישיים.</p>
-            <Button disabled={!project.boqConfirmed} onClick={() => { run((r) => r.updateProject(id, { quotes: project.quotes.length ? project.quotes : demoQuotesForBoq(project.boq), status: "quotes" })); }} data-testid="send-request"><Send className="h-4 w-4" aria-hidden /> שליחת בקשה (הדמיה) וקבלת הצעות דמו</Button>
-            <p className="text-xs text-warning">בהדגמה אין שוק קבלנים אמיתי: ההצעות שייטענו הן מדומות ומיידיות.</p>
+            {mode === "cloud" ? (<>
+              {pubMsg && <Notice tone={pubMsg.tone}>{pubMsg.text}</Notice>}
+              {request?.status === "open" ? <div className="flex items-center gap-3"><Badge tone="success">הבקשה פתוחה לקבלנים מתאימים</Badge><Button size="sm" variant="secondary" onClick={async () => { try { await closeRequest(getSupabase()!, request.id); setRequest({ ...request, status: "closed" }); } catch (e) { setPubMsg({ tone: "danger", text: (e as Error).message }); } }}>סגירת הבקשה</Button></div> :
+                <Button disabled={!project.boqConfirmed} data-testid="publish-request" onClick={async () => {
+                  try {
+                    const paths = project.photos.filter((p) => approved.includes(p.id) && p.storagePath).map((p) => p.storagePath as string);
+                    const sb = getSupabase()!;
+                    await publishRequest(sb, id, buildRequestPayload(project, property, paths));
+                    setRequest(await getProjectRequest(sb, id));
+                    setPubMsg({ tone: "success", text: "הבקשה פורסמה. קבלנים מתאימים יראו רק את המידע שמוצג למעלה, ותקבלו התראה כשיגיעו הצעות." });
+                  } catch (e) { setPubMsg({ tone: "danger", text: (e as Error).message }); }
+                }}><Send className="h-4 w-4" aria-hidden /> פרסום הבקשה לקבלנים</Button>}
+              <p className="text-xs text-slate-500">תמונות ישותפו רק אם הועלו לענף האחסון ואושרו למעלה. הבקשה נראית רק לקבלנים שהתחומים ואזורי השירות שלהם תואמים.</p></>) : (<>
+              <Button disabled={!project.boqConfirmed} onClick={() => { run((r) => r.updateProject(id, { quotes: project.quotes.length ? project.quotes : demoQuotesForBoq(project.boq), status: "quotes" })); }} data-testid="send-request"><Send className="h-4 w-4" aria-hidden /> שליחת בקשה (הדמיה) וקבלת הצעות דמו</Button>
+              <p className="text-xs text-warning">בהדגמה אין שוק קבלנים אמיתי: ההצעות שייטענו הן מדומות ומיידיות.</p></>)}
           </div>)}
-        {!project.quotes.length && <div className="mt-3"><Button onClick={() => run((r) => r.updateProject(id, { quotes: demoQuotesForBoq(project.boq), status: "quotes" }))} data-testid="load-demo-quotes">טעינת הצעות דמו</Button><span className="ms-3 text-xs text-slate-500">הצעות בדיוניות לצורך הדגמת ההשוואה</span></div>}
+        {mode !== "cloud" && !project.quotes.length && <div className="mt-3"><Button onClick={() => run((r) => r.updateProject(id, { quotes: demoQuotesForBoq(project.boq), status: "quotes" }))} data-testid="load-demo-quotes">טעינת הצעות דמו</Button><span className="ms-3 text-xs text-slate-500">הצעות בדיוניות לצורך הדגמת ההשוואה</span></div>}
       </Card>
 
       <Card>
@@ -79,7 +98,7 @@ export default function QuotesPage({ params }: { params: Promise<{ id: string }>
         <>
           <Card data-testid="comparison">
             <CardTitle>השוואת הצעות (מנורמלת מול כתב הכמויות)</CardTitle>
-            <TableWrap><table className="w-full min-w-[720px]"><thead><tr><Th>פריט</Th><Th>אומדן כתב כמויות</Th>{project.quotes.map((q) => <Th key={q.id}>{q.contractorName}{q.source === "external" && <Badge className="ms-1">חיצונית</Badge>}</Th>)}</tr></thead>
+            <TableWrap><table className="w-full min-w-[720px]"><thead><tr><Th>פריט</Th><Th>אומדן כתב כמויות</Th>{project.quotes.map((q) => <Th key={q.id}>{q.contractorName}{q.source === "external" && <Badge className="ms-1">חיצונית</Badge>}{q.source === "marketplace" && <><Badge tone={q.verifiedContractor ? "success" : "neutral"} className="ms-1">{q.verifiedContractor ? "מאומת" : "לא מאומת"}</Badge>{q.contractorId && <Link className="ms-2 text-brand underline" href={`/messages?project=${id}&contractor=${q.contractorId}`}>הודעה</Link>}</>}</Th>)}</tr></thead>
               <tbody>
                 {cmp.rows.map((r) => (<tr key={r.key}><Td className="font-semibold">{r.category}</Td><Td className="text-slate-500"><span className="num">{formatILS(r.boqMid)}</span></Td>
                   {project.quotes.map((q) => { const c = r.cells[q.id]; return (<Td key={q.id} data-status={c.status} className={cn(c.status === "missing" && "bg-danger-50", c.status === "unclear" && "bg-warning-50")}>
@@ -106,7 +125,7 @@ export default function QuotesPage({ params }: { params: Promise<{ id: string }>
             <div className="grid gap-4 md:grid-cols-3">{project.quotes.map((q) => (<div key={q.id}><p className="mb-1 font-bold">{q.contractorName}</p><ul className="space-y-1 text-sm">{cmp.analyses[q.id].flags.length ? cmp.analyses[q.id].flags.map((f) => <li key={f.code} className="flex gap-2"><Badge tone={f.severity === "high" ? "danger" : f.severity === "medium" ? "warning" : "neutral"}>{f.severity === "high" ? "גבוה" : f.severity === "medium" ? "בינוני" : "נמוך"}</Badge><span>{f.text}</span></li>) : <li className="text-success">אין דגלים</li>}</ul></div>))}</div></Card>
           <div className="no-print flex justify-end"><a className="text-sm text-brand underline" href={`/projects/${id}/forecast`} data-testid="to-forecast">מעבר לתחזית תקציב ←</a></div>
         </>
-      ) : <Notice tone="info">אין הצעות עדיין. טענו הצעות דמו או הוסיפו הצעה חיצונית.</Notice>}
+      ) : <Notice tone="info">{mode === "cloud" ? "אין הצעות עדיין. פרסמו את הבקשה לקבלנים או הוסיפו הצעה חיצונית — הצעות חדשות יופיעו כאן אוטומטית." : "אין הצעות עדיין. טענו הצעות דמו או הוסיפו הצעה חיצונית."}</Notice>}
     </div>
   );
 }

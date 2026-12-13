@@ -25,3 +25,26 @@ export function buildQuoteRequestShare(project: Project, property: Property, con
   };
 }
 export type { Room };
+
+export type RequestPayload = {
+  area: string; categories: string[]; finish: string; timeline: { start: string; end: string }; notes: string; photoPaths: string[];
+  rooms: { name: string; type: string; areaSqm: number; lengthM: number; widthM: number; perimeterM: number; ceilingHeightM: number; netWallSqm: number; openings: number }[];
+  boq: { key: string; category: string; description: string; unit: string; quantity: number; confidence: string; notes: string }[];
+};
+
+const COMPLETE = ["demolition", "waste_removal", "flooring", "plaster", "painting", "plumbing", "electrical", "waterproofing"];
+
+/**
+ * The ONLY data a contractor receives. Deliberately excludes: exact address, owner identity, floor plan, unapproved photos,
+ * unselected rooms and the owner's price estimates (so they cannot anchor on them).
+ */
+export function buildRequestPayload(project: Project, property: Property, approvedPhotoPaths: string[]): RequestPayload {
+  const own = new Set(project.photos.filter((p) => p.kind === "current" && p.storagePath).map((p) => p.storagePath as string));
+  const categories = [...new Set(project.scope.flatMap((c) => (c === "complete" ? COMPLETE : [c])))];
+  return {
+    area: property.city, categories, finish: project.finish, timeline: { start: project.startDate, end: project.endDate }, notes: project.notes,
+    photoPaths: approvedPhotoPaths.filter((p) => own.has(p)),
+    rooms: project.snapshot.map((s) => ({ name: s.name, type: s.type, areaSqm: s.areaSqm, lengthM: s.lengthM, widthM: s.widthM, perimeterM: s.perimeterM, ceilingHeightM: s.ceilingHeightM, netWallSqm: s.netWallSqm, openings: s.openings.length })),
+    boq: project.boq.map((b) => ({ key: b.key, category: b.category, description: b.description, unit: b.unit, quantity: b.quantity, confidence: b.confidence, notes: b.notes })),
+  };
+}

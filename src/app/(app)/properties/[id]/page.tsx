@@ -10,13 +10,15 @@ import { Badge, Button, Card, EmptyState, Field, Input, Notice, PageHeader, Tabl
 import { cn } from "@/lib/cn";
 import { PLAN_TYPES, MAX_PLAN_BYTES, imageToDataUrl, validateUpload } from "@/lib/files";
 import { fromMeters } from "@/lib/geometry";
+import { getSupabase } from "@/lib/supabase/client";
+import { PLAN_BUCKET } from "@/lib/repository/cloud";
 import { ROOM_TYPE_LABEL } from "@/lib/schemas";
 
 type Tab = "plan" | "list" | "original";
 
 export default function PropertyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { state, run } = useStore();
+  const { state, run, mode, userId } = useStore();
   const property = state.properties.find((p) => p.id === id);
   const [tab, setTab] = useState<Tab>("plan");
   const [sel, setSel] = useState<string[]>([]);
@@ -35,7 +37,17 @@ export default function PropertyPage({ params }: { params: Promise<{ id: string 
     if (!v.ok) { setMsg({ tone: "danger", text: v.error }); return; }
     try {
       const imageDataUrl = f.type === "application/pdf" ? undefined : await imageToDataUrl(f, 1600);
-      run((r) => r.setPlan(id, { ...property!.plan, source: "upload", fileName: f.name, calibrated: false, imageDataUrl }));
+      let storagePath: string | undefined;
+      const sb = getSupabase();
+      if (mode === "cloud" && sb && userId) {
+        const ext = f.type === "application/pdf" ? "pdf" : f.type === "image/png" ? "png" : "jpg";
+        const path = `${userId}/${id}/plan-${crypto.randomUUID()}.${ext}`;
+        const { error } = await sb.storage.from(PLAN_BUCKET).upload(path, f, { contentType: f.type });
+        if (error) throw new Error(`העלאת התכנית נכשלה: ${error.message}`);
+        if (property!.plan.storagePath) await sb.storage.from(PLAN_BUCKET).remove([property!.plan.storagePath]);
+        storagePath = path;
+      }
+      run((r) => r.setPlan(id, { ...property!.plan, source: "upload", fileName: f.name, calibrated: false, imageDataUrl, storagePath, mimeType: f.type }));
       setCalib({ w: String(property!.plan.widthM), h: String(property!.plan.heightM) });
       setMsg({ tone: "warning", text: "התכנית נשמרה. כדי שהמידות יהיו נכונות יש לכייל אותה לפי מידה ידועה, ואז לצייר/לערוך חדרים ולאמת אותם." });
     } catch (e) { setMsg({ tone: "danger", text: (e as Error).message }); }
@@ -87,7 +99,7 @@ export default function PropertyPage({ params }: { params: Promise<{ id: string 
           )}
           <Card>
             <h3 className="mb-2 flex items-center gap-2 font-bold"><FileUp className="h-4 w-4" aria-hidden /> תכנית אדריכלית</h3>
-            <p className="mb-3 text-sm text-slate-600">PDF, PNG או JPG (עד 10MB). במצב הדגמה הקובץ נשמר בדפדפן בלבד. <b>זיהוי חדרים אוטומטי באמצעות AI אינו זמין בהדגמה</b> — הוא ייתווסף בשלב 3 ויסומן כמועמד עד לאישורכם. כרגע: העלאה, כיול מידה וציור חדרים ידני.</p>
+            <p className="mb-3 text-sm text-slate-600">PDF, PNG או JPG (עד 10MB). בהתחברות הקובץ נשמר בענן באחסון פרטי (גישה רק לבעלים); במצב הדגמה הוא נשמר בדפדפן בלבד. <b>זיהוי חדרים אוטומטי באמצעות AI אינו זמין בהדגמה</b> — הוא ייתווסף בשלב 3 ויסומן כמועמד עד לאישורכם. כרגע: העלאה, כיול מידה וציור חדרים ידני.</p>
             <input type="file" accept=".pdf,.png,.jpg,.jpeg" aria-label="העלאת תכנית" onChange={(e) => onPlanFile(e.target.files?.[0])} className="text-sm" />
             {(calib || !property.plan.calibrated) && property.plan.source !== "demo" && (
               <div className="mt-4 grid gap-3 sm:grid-cols-3">

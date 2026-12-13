@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { BarChart3, Building2, Calculator, FolderKanban, Hammer, LayoutDashboard, Menu, MessageSquare, PlusCircle, ReceiptText, RotateCcw, Settings, ShieldCheck, Store, Tags, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bell, BarChart3, Building2, Calculator, FolderKanban, Hammer, LayoutDashboard, Menu, MessageSquare, PlusCircle, ReceiptText, RotateCcw, Settings, ShieldCheck, Store, Tags, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useStore } from "./store";
+import { getSupabase } from "@/lib/supabase/client";
 import { Badge, Button, Spinner } from "./ui";
 
 const NAV = [
@@ -15,36 +16,47 @@ const NAV = [
   { href: "/quotes", label: "הצעות מחיר", icon: ReceiptText },
   { href: "/calculator", label: "מחשבון שיפוצים", icon: Calculator },
   { href: "/market-prices", label: "מאגר מחירים", icon: Tags },
-  { href: "/messages", label: "הודעות", icon: MessageSquare, future: true },
+  { href: "/messages", label: "הודעות", icon: MessageSquare },
   { href: "/account", label: "החשבון שלי", icon: ShieldCheck },
   { href: "/settings", label: "הגדרות", icon: Settings },
 ];
-const FUTURE = [
-  { href: "/contractor", label: "אזור קבלנים", icon: Hammer },
-  { href: "/admin", label: "ניהול מערכת", icon: ShieldCheck },
+const CONTRACTOR_NAV = [
+  { href: "/contractor", label: "סקירה כללית", icon: LayoutDashboard },
+  { href: "/contractor/requests", label: "בקשות שיפוץ", icon: FolderKanban },
+  { href: "/contractor/quotes", label: "ההצעות שלי", icon: ReceiptText },
+  { href: "/messages", label: "הודעות", icon: MessageSquare },
+  { href: "/contractor/profile", label: "פרופיל עסקי", icon: Hammer },
+  { href: "/account", label: "החשבון שלי", icon: ShieldCheck },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { ready, reset, mode, syncError } = useStore();
+  const { ready, reset, mode, syncError, role, userId } = useStore();
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    const sb = getSupabase();
+    if (mode !== "cloud" || !sb || !userId) return;
+    const load = async () => { const { count } = await sb.from("notifications").select("id", { count: "exact", head: true }).eq("read", false); setUnread(count ?? 0); };
+    void load(); const t = setInterval(() => void load(), 30000); return () => clearInterval(t);
+  }, [mode, userId, path]);
+  const items = role === "contractor" ? CONTRACTOR_NAV : NAV;
+  const extra = role === "admin" ? [{ href: "/admin", label: "ניהול מערכת", icon: ShieldCheck }] : [];
   const [open, setOpen] = useState(false);
   const active = (href: string) => (href === "/projects" ? path === "/projects" || (path.startsWith("/projects/") && !path.startsWith("/projects/new")) : path === href || path.startsWith(href + "/"));
 
   const nav = (
     <nav aria-label="ניווט ראשי" className="flex flex-1 flex-col gap-1">
-      {NAV.map((n) => (
+      {items.map((n) => (
         <Link key={n.href} href={n.href} onClick={() => setOpen(false)} aria-current={active(n.href) ? "page" : undefined}
           className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors", active(n.href) ? "bg-brand text-white shadow-md shadow-brand/30" : "text-slate-300 hover:bg-white/10 hover:text-white")}>
           <n.icon className="h-[18px] w-[18px]" aria-hidden /> <span className="flex-1">{n.label}</span>
-          {n.future && <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px]">בקרוב</span>}
+          
         </Link>
       ))}
-      <p className="mt-5 px-3 text-[11px] font-semibold text-slate-500">תכונות עתידיות</p>
-      {FUTURE.map((n) => (
+      {extra.map((n) => (
         <Link key={n.href} href={n.href} onClick={() => setOpen(false)} aria-current={active(n.href) ? "page" : undefined}
-          className={cn("flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-400 hover:bg-white/10", active(n.href) && "bg-white/10 text-white")}>
+          className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/10", active(n.href) && "bg-brand text-white")}>
           <n.icon className="h-[18px] w-[18px]" aria-hidden /> <span className="flex-1">{n.label}</span>
-          <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px]">בקרוב</span>
         </Link>
       ))}
     </nav>
@@ -72,6 +84,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {mode === "demo" ? <Badge tone="warning" data-testid="demo-badge">מצב הדגמה</Badge> : <Badge tone="success" data-testid="cloud-badge">מחובר · נכסים נשמרים בענן</Badge>}
           <p className="hidden text-xs text-slate-500 sm:block">{mode === "demo" ? "נתונים בדיוניים · מחירים להמחשה בלבד · AI מדומה" : "תמונות עדיין מקומיות בדפדפן · מחירים להמחשה · AI מדומה"}</p>
           <div className="flex-1" />
+          {mode === "cloud" && <Link href="/notifications" aria-label={`התראות${unread ? ` (${unread} חדשות)` : ""}`} className="relative rounded-lg p-2 hover:bg-slate-100"><Bell className="h-5 w-5" />{unread > 0 && <span className="absolute -end-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold text-white" data-testid="unread">{unread}</span>}</Link>}
           {mode === "demo" && <Button size="sm" variant="ghost" onClick={() => { if (confirm("לאפס את נתוני ההדגמה למצב ההתחלתי?")) reset(); }}><RotateCcw className="h-4 w-4" aria-hidden /> איפוס הדגמה</Button>}
         </header>
         <main className="mx-auto max-w-7xl p-4 sm:p-6">{syncError && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-danger-50 p-3 text-sm text-red-900">{syncError}</div>}{ready ? children : <Spinner />}</main>

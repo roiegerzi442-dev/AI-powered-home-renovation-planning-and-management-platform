@@ -16,4 +16,4 @@ const MAP: [RegExp, string][] = [
   [/email not confirmed/i, "יש לאשר את כתובת האימייל (בדקו את תיבת הדואר)"], [/rate limit|too many/i, "יותר מדי ניסיונות, נסו שוב בעוד כמה דקות"],
   [/password/i, "הסיסמה אינה עומדת בדרישות"],
 ];
-export const hebrewAuthError = (m: string): string => MAP.find(([re]) => re.test(m))?.[1] ?? "אירעה שגיאה. נסו שוב.";
+export const hebrewAuthError = (m: string): string => MAP.find(([re]) => re.test(m))?.[1] ?? `אירעה שגיאה: ${m}`;
