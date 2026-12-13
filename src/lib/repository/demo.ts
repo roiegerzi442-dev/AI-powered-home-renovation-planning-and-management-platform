@@ -104,12 +104,12 @@ export class DemoRepository implements DataRepository {
     this.setProp({ ...prop, rooms: prop.rooms.map((r) => (r.id === roomId ? next : r)) });
     return next;
   }
-  addRoom(propertyId: string, r: Pick<Room, "name" | "type" | "polygon" | "ceilingHeightM">): Room {
+  addRoom(propertyId: string, r: Pick<Room, "name" | "type" | "polygon" | "ceilingHeightM"> & { verification?: Room["verification"] }): Room {
     const prop = this.prop(propertyId);
     const chk = validatePolygon(r.polygon);
     if (!chk.ok) throw new Error(chk.reason);
     const m = metricsFromPolygon(r.polygon, prop.plan, r.ceilingHeightM, []);
-    const room: Room = { id: uid("room"), propertyId, ...r, lengthM: m.lengthM, widthM: m.widthM, areaSqm: m.areaSqm, perimeterM: m.perimeterM, openings: [], infrastructureNotes: "", photos: [], history: [], verification: "unverified" };
+    const room: Room = { id: uid("room"), propertyId, ...r, lengthM: m.lengthM, widthM: m.widthM, areaSqm: m.areaSqm, perimeterM: m.perimeterM, openings: [], infrastructureNotes: "", photos: [], history: [], verification: r.verification ?? "unverified" };
     this.setProp({ ...prop, rooms: [...prop.rooms, room] });
     return room;
   }
