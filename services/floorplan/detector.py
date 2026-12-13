@@ -12,9 +12,15 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-MAX_SIDE = 1600          # work resolution (px) — bounds CPU/memory
+MAX_SIDE = 1600          # upper bound on work resolution (px) — bounds CPU/memory
+TARGET_SIDE = 1200       # small images are upscaled to about this
+DOUBLE_MIN_LEN = 0.07   # double-line walls may be shorter
+WALL_PAIR_GAP = 0.016    # max distance between the two lines of a drawn wall (share of plan side)
+WALL_MIN_LEN = 0.11       # straight strokes shorter than 10% of the plan side are not walls
+DOOR_GAP = 0.08          # openings up to 8% of the plan side are bridged
+RECT_FILL = 0.9          # contour filling >=90% of its bounding box is treated as a rectangle
 MIN_ROOM_FRACTION = 0.004  # ignore regions smaller than 0.4% of the plan
-MAX_ROOM_FRACTION = 0.6    # a region this big is the outside / background, not a room
+MAX_ROOM_FRACTION = 0.9    # the outside background touches the border and is excluded separately
 
 
 @dataclass
@@ -42,29 +48,68 @@ def decode_image(data: bytes) -> np.ndarray:
     return img
 
 
+def _line_kernel(length: int, horizontal: bool) -> np.ndarray:
+    length = max(3, int(length))
+    return cv2.getStructuringElement(cv2.MORPH_RECT, (length, 1) if horizontal else (1, length))
+
+
+def _long_lines(ink: np.ndarray, length: float) -> np.ndarray:
+    return cv2.bitwise_or(
+        cv2.morphologyEx(ink, cv2.MORPH_OPEN, _line_kernel(length, True)),
+        cv2.morphologyEx(ink, cv2.MORPH_OPEN, _line_kernel(length, False)),
+    )
+
+
+def _double_lines(ink: np.ndarray, side: int) -> np.ndarray:
+    """Pairs of parallel straight strokes a wall-thickness apart."""
+    min_len = side * DOUBLE_MIN_LEN
+    pair = int(side * WALL_PAIR_GAP) | 1
+    out = np.zeros_like(ink)
+    for horiz in (True, False):
+        strokes = cv2.morphologyEx(ink, cv2.MORPH_OPEN, _line_kernel(min_len, horiz))
+        bridged = cv2.morphologyEx(strokes, cv2.MORPH_CLOSE, _line_kernel(pair, not horiz))  # bridge across the wall
+        fill = cv2.morphologyEx(cv2.subtract(bridged, strokes), cv2.MORPH_OPEN, _line_kernel(min_len * 0.6, horiz))
+        if fill.any():
+            near = cv2.dilate(fill, cv2.getStructuringElement(cv2.MORPH_RECT, (pair, pair)))
+            out |= cv2.bitwise_or(cv2.bitwise_and(strokes, near), fill)
+    return out
+
+
 def detect_rooms(gray: np.ndarray) -> DetectionResult:
     h0, w0 = gray.shape[:2]
     if min(h0, w0) < 100:
         raise DetectionError("התמונה קטנה מדי")
-    scale = min(1.0, MAX_SIDE / max(h0, w0))
-    if scale < 1.0:
-        gray = cv2.resize(gray, (int(w0 * scale), int(h0 * scale)), interpolation=cv2.INTER_AREA)
+    # Work at a stable resolution: small images are upscaled so morphology has enough pixels to work with.
+    scale = TARGET_SIDE / max(h0, w0)
+    scale = min(scale, MAX_SIDE / max(h0, w0))
+    if abs(scale - 1.0) > 1e-6:
+        interp = cv2.INTER_CUBIC if scale > 1 else cv2.INTER_AREA
+        gray = cv2.resize(gray, (int(w0 * scale), int(h0 * scale)), interpolation=interp)
     h, w = gray.shape[:2]
+    side = max(h, w)
 
-    # 1. Walls = dark ink. Otsu handles scans with different brightness.
+    # 1. Ink (dark strokes). Otsu copes with different scan brightness.
     blur = cv2.GaussianBlur(gray, (3, 3), 0)
-    _, walls = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    _, ink = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
 
-    # 2. Close small gaps (door openings drawn as thin gaps, broken lines) and thicken walls a bit.
-    k = max(3, int(round(max(h, w) * 0.006)) | 1)
-    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (k, k))
-    walls = cv2.morphologyEx(walls, cv2.MORPH_CLOSE, kernel, iterations=2)
-    walls = cv2.dilate(walls, kernel, iterations=1)
+    # 2. Walls = (a) long straight strokes (text/furniture/ticks are short or curved) plus
+    #    (b) shorter DOUBLE lines (two parallel strokes close together = a drawn wall), which keeps short
+    #    partitions while ignoring single-line furniture edges.
+    walls = cv2.bitwise_or(_long_lines(ink, side * WALL_MIN_LEN), _double_lines(ink, side))
 
-    # 3. Free space = not wall. Connected components of free space are room candidates.
+    # 3. Bridge door/window openings: close collinear gaps up to ~a door width, along each axis separately
+    #    (so walls are extended straight, not blobbed).
+    gap = side * DOOR_GAP
+    walls = cv2.bitwise_or(
+        cv2.morphologyEx(walls, cv2.MORPH_CLOSE, _line_kernel(gap, True)),
+        cv2.morphologyEx(walls, cv2.MORPH_CLOSE, _line_kernel(gap, False)),
+    )
+    # Thicken slightly so hairline walls become watertight.
+    k = max(3, int(side * 0.004) | 1)
+    walls = cv2.dilate(walls, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
+
+    # 4. Free space components = room candidates.
     free = cv2.bitwise_not(walls)
-    # Drop thin text/furniture noise inside rooms.
-    free = cv2.morphologyEx(free, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
     n, labels, stats, _ = cv2.connectedComponentsWithStats(free, connectivity=4)
 
     total = float(w * h)
@@ -74,21 +119,30 @@ def detect_rooms(gray: np.ndarray) -> DetectionResult:
         frac = area / total
         if frac < MIN_ROOM_FRACTION or frac > MAX_ROOM_FRACTION:
             continue
-        # A component touching the image border is almost always the outside background.
         if x <= 1 or y <= 1 or x + bw >= w - 1 or y + bh >= h - 1:
-            continue
+            continue  # touches the border: outside background
         mask = (labels == i).astype(np.uint8) * 255
+        # Walls were thickened: grow the room back by the same amount so its edge sits mid-wall.
+        mask = cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
         cs, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         if not cs:
             continue
         c = max(cs, key=cv2.contourArea)
-        eps = 0.012 * cv2.arcLength(c, True)
-        approx = cv2.approxPolyDP(c, eps, True).reshape(-1, 2)
-        if len(approx) < 3:
+        poly = _simplify(c)
+        if len(poly) < 3:
             continue
-        poly = [(round(float(px) / w, 4), round(float(py) / h, 4)) for px, py in approx]
-        rooms.append(DetectedRoom(polygon=poly, area_fraction=round(float(frac), 4)))
+        pts = [(round(min(1.0, max(0.0, float(px) / w)), 4), round(min(1.0, max(0.0, float(py) / h)), 4)) for px, py in poly]
+        rooms.append(DetectedRoom(polygon=pts, area_fraction=round(float(frac), 4)))
 
-    # Stable order: top-to-bottom, left-to-right.
     rooms.sort(key=lambda r: (round(min(p[1] for p in r.polygon), 1), min(p[0] for p in r.polygon)))
     return DetectionResult(width_px=w0, height_px=h0, rooms=rooms)
+
+
+def _simplify(contour: np.ndarray) -> np.ndarray:
+    """Rooms are almost always rectangles: if the contour fills its bounding box, return the box."""
+    area = cv2.contourArea(contour)
+    x, y, bw, bh = cv2.boundingRect(contour)
+    if bw * bh > 0 and area / float(bw * bh) >= RECT_FILL:
+        return np.array([[x, y], [x + bw, y], [x + bw, y + bh], [x, y + bh]])
+    eps = 0.015 * cv2.arcLength(contour, True)
+    return cv2.approxPolyDP(contour, eps, True).reshape(-1, 2)

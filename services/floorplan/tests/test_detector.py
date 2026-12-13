@@ -49,3 +49,21 @@ def test_api_rejects_garbage(monkeypatch):
     monkeypatch.setattr(main, "API_KEY", "k")
     r = TestClient(main.app).post("/detect", files={"file": ("x.png", b"nope", "image/png")}, headers={"x-api-key": "k"})
     assert r.status_code == 422
+
+
+def test_small_furniture_and_text_do_not_split_room():
+    img = np.full((600, 900, 3), 255, np.uint8)
+    cv2.rectangle(img, (50, 50), (850, 550), (0, 0, 0), 8)
+    cv2.rectangle(img, (60, 200), (160, 300), (0, 0, 0), 2)           # small furniture box touching nothing
+    cv2.putText(img, "BED ROOM 12x14", (300, 300), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 0), 2)
+    res = detect_rooms(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
+    big = [r for r in res.rooms if r.area_fraction > 0.5]
+    assert len(big) == 1
+
+
+def test_low_resolution_plan_is_upscaled():
+    img = np.full((300, 180, 3), 255, np.uint8)
+    cv2.rectangle(img, (10, 10), (170, 290), (0, 0, 0), 3)
+    cv2.line(img, (10, 150), (170, 150), (0, 0, 0), 3)
+    res = detect_rooms(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
+    assert len(res.rooms) == 2
