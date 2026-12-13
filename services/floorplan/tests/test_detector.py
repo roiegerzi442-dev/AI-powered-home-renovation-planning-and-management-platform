@@ -89,3 +89,39 @@ def test_wide_window_opening_in_outer_wall_does_not_leak_to_outside():
     cv2.rectangle(img, (200, 744), (450, 756), (255, 255, 255), -1)  # 250px glass/door run in the south wall
     res = detect_rooms(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
     assert any(r.area_fraction > 0.5 for r in res.rooms)
+
+
+def _house():
+    img = np.full((900, 600, 3), 255, np.uint8)
+    cv2.rectangle(img, (50, 50), (550, 850), (0, 0, 0), 14)
+    return img
+
+
+def test_window_symbol_does_not_bulge_into_the_wall():
+    """A window = gap in the thick wall filled with thin lines. The room must stay a clean rectangle."""
+    img = _house()
+    cv2.rectangle(img, (200, 40), (330, 66), (255, 255, 255), -1)            # gap in the top wall
+    for dy in (44, 52, 60):
+        cv2.line(img, (200, dy), (330, dy), (0, 0, 0), 2)                    # window frame lines
+    res = detect_rooms(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
+    room = max(res.rooms, key=lambda r: r.area_fraction)
+    assert len(room.polygon) == 4
+    ys = [p[1] for p in room.polygon]
+    assert 0.06 < min(ys) < 0.075  # top edge stays at the inner wall face, not inside the window recess
+
+
+def test_door_swing_arc_is_not_a_wall_and_door_gap_separates_rooms():
+    img = _house()
+    cv2.line(img, (50, 450), (550, 450), (0, 0, 0), 14)                       # partition
+    cv2.rectangle(img, (260, 440), (320, 460), (255, 255, 255), -1)           # door opening (60px)
+    cv2.ellipse(img, (240, 450), (80, 80), 0, 270, 360, (0, 0, 0), 2)         # swing arc
+    res = detect_rooms(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
+    assert len([r for r in res.rooms if r.area_fraction > 0.15]) == 2
+
+
+def test_polygons_are_snapped_to_axes():
+    img = _house()
+    res = detect_rooms(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
+    poly = max(res.rooms, key=lambda r: r.area_fraction).polygon
+    xs, ys = {round(p[0], 3) for p in poly}, {round(p[1], 3) for p in poly}
+    assert len(xs) == 2 and len(ys) == 2
