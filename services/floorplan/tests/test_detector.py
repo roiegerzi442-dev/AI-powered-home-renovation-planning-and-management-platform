@@ -80,3 +80,12 @@ def test_solid_thick_walls_with_windows_and_text():
     res = detect_rooms(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
     big = [r for r in res.rooms if r.area_fraction > 0.2]
     assert len(big) == 2
+
+
+def test_wide_window_opening_in_outer_wall_does_not_leak_to_outside():
+    """Open-plan rooms with a wide glass wall must stay a room, not merge with the outdoors."""
+    img = np.full((800, 1000, 3), 255, np.uint8)
+    cv2.rectangle(img, (50, 50), (950, 750), (0, 0, 0), 10)
+    cv2.rectangle(img, (200, 744), (450, 756), (255, 255, 255), -1)  # 250px glass/door run in the south wall
+    res = detect_rooms(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
+    assert any(r.area_fraction > 0.5 for r in res.rooms)
