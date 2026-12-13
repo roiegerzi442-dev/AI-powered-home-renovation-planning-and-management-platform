@@ -26,5 +26,8 @@ Notes: results are candidates, never verified. Scale is not detected — the use
 | Open door | gap in the wall + curved swing arc | gap up to ~8% of plan size is bridged; arcs are curved, so never treated as wall |
 | Furniture, text, dimension lines, stair treads | short, curved, or touching walls at one end | ignored |
 | Wide glass/patio doors in the outer wall | long opening | building envelope is sealed so open-plan rooms do not merge with the outdoors |
+| Door opening / doorway wider than a bridged gap, open-plan joins (kitchen ↔ parking) | no wall to close the space | free space is split at its narrow necks (distance-map basins); the border is re-cut as one straight line where the walls on both sides of the opening line up |
+| Hallway / corridor / passage | long thin space with no room name written in it | corridors narrower than a door are no longer closed up as wall; a long-thin or L-shaped space with no text inside (while other spaces have text) is returned with `kind: "passage"` |
+| Short thick block at a window end (jamb, corner post) | small black rectangle | becomes wall only when a window/door line is attached to it |
 
 Rules live in `detector.py`; each has a regression test in `tests/test_detector.py`. Rooms are rectilinear: near-horizontal/vertical edges are snapped to true axes.

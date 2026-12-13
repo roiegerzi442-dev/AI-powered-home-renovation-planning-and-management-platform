@@ -17,6 +17,10 @@ describe("floor-plan detection mapping", () => {
     const a = buildAnalysis({ imageWidthPx: 100, imageHeightPx: 100, rooms: [{ polygon: bowtie, areaFraction: 0.1 }, { polygon: sq, areaFraction: 0.2 }] }, 10);
     expect(a.candidates).toHaveLength(1); expect(a.skipped).toBe(1);
   });
+  it("keeps passages as separate hallway candidates, numbered apart from rooms", () => {
+    const a = buildAnalysis({ imageWidthPx: 100, imageHeightPx: 100, rooms: [{ polygon: sq, areaFraction: 0.2 }, { polygon: sq, areaFraction: 0.1, kind: "passage" }, { polygon: sq, areaFraction: 0.2, kind: "room" }] }, 10);
+    expect(a.candidates.map((c) => [c.name, c.type])).toEqual([["חדר 1 (מועמד)", "other"], ["חלל מעבר 1 (מועמד)", "hallway"], ["חדר 2 (מועמד)", "other"]]);
+  });
   it("rejects out-of-range service output", () => {
     expect(detectionResponseSchema.safeParse({ imageWidthPx: 1, imageHeightPx: 1, rooms: [{ polygon: [{ x: 2, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 1 }], areaFraction: 0.1 }] }).success).toBe(false);
   });

@@ -33,5 +33,5 @@ async def detect(file: UploadFile = File(...), x_api_key: str = Header(default="
     return {
         "imageWidthPx": res.width_px,
         "imageHeightPx": res.height_px,
-        "rooms": [{"polygon": [{"x": x, "y": y} for x, y in r.polygon], "areaFraction": r.area_fraction} for r in res.rooms],
+        "rooms": [{"polygon": [{"x": x, "y": y} for x, y in r.polygon], "areaFraction": r.area_fraction, "kind": r.kind} for r in res.rooms],
     }
