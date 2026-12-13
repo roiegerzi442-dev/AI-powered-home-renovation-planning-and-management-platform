@@ -15,3 +15,16 @@ Docker deploy from this folder (`services/floorplan`, uses the `Dockerfile`). Se
 Then in Vercel set `FLOORPLAN_SERVICE_URL` (the service URL) and the same `FLOORPLAN_API_KEY`, and redeploy.
 
 Notes: results are candidates, never verified. Scale is not detected — the user calibrates the plan width. Free tiers sleep, so the first call may be slow.
+
+## Drawing symbols the detector knows (and why)
+| Symbol | How it looks | What the detector does |
+|---|---|---|
+| Wall, solid | thick black bar | kept as wall (thickness + straightness) |
+| Wall, hollow | two thin parallel lines | kept as wall (double-line rule) |
+| Window | gap in a wall filled with 2-3 thin parallel lines | thin straight line touching a wall at BOTH ends counts as wall, so the room does not bulge into the window |
+| Closed door | thin straight line in a wall gap | same rule as window |
+| Open door | gap in the wall + curved swing arc | gap up to ~8% of plan size is bridged; arcs are curved, so never treated as wall |
+| Furniture, text, dimension lines, stair treads | short, curved, or touching walls at one end | ignored |
+| Wide glass/patio doors in the outer wall | long opening | building envelope is sealed so open-plan rooms do not merge with the outdoors |
+
+Rules live in `detector.py`; each has a regression test in `tests/test_detector.py`. Rooms are rectilinear: near-horizontal/vertical edges are snapped to true axes.
