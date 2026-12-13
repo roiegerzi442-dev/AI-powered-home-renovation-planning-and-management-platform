@@ -14,6 +14,11 @@ import numpy as np
 
 MAX_SIDE = 1600          # upper bound on work resolution (px) — bounds CPU/memory
 TARGET_SIDE = 1200       # small images are upscaled to about this
+SOLID_PROBE_THICKNESS = 0.006  # decides whether walls are drawn solid
+SOLID_WALL_THICKNESS = 0.0045  # thinnest wall kept once solid style is chosen
+SOLID_MIN_LEN = 0.03     # shortest straight run (windows split walls into short pieces)
+SOLID_MIN_EXTENT = 0.05  # connected wall pieces smaller than this are text/symbols
+SOLID_MIN_TOTAL = 1.0    # solid style needs wall length >= 1x plan side
 DOUBLE_MIN_LEN = 0.07   # double-line walls may be shorter
 WALL_PAIR_GAP = 0.016    # max distance between the two lines of a drawn wall (share of plan side)
 WALL_MIN_LEN = 0.11       # straight strokes shorter than 10% of the plan side are not walls
@@ -60,6 +65,28 @@ def _long_lines(ink: np.ndarray, length: float) -> np.ndarray:
     )
 
 
+def _bars(ink: np.ndarray, size: int, min_len: float, min_extent: float) -> np.ndarray:
+    """Thick straight bars; short pieces (letters, symbols) are dropped by an extent filter.
+    Windows split real walls into pieces, so min_len must stay small."""
+    thick = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((size, size), np.uint8))
+    bars = _long_lines(thick, min_len)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(bars, connectivity=8)
+    out = np.zeros_like(bars)
+    for i in range(1, n):
+        if max(st[i, cv2.CC_STAT_WIDTH], st[i, cv2.CC_STAT_HEIGHT]) >= min_extent:
+            out[lab == i] = 255
+    return out
+
+
+def _solid_walls(ink: np.ndarray, side: int) -> np.ndarray | None:
+    """Thick, long, straight bars. Returns None when the plan has no such wall network (hollow/thin walls)."""
+    probe = max(3, int(side * SOLID_PROBE_THICKNESS))
+    # Enough thick wall to enclose a plan (about one plan-side of wall length) => walls are drawn solid.
+    if _bars(ink, probe, side * SOLID_MIN_LEN, side * SOLID_MIN_EXTENT).sum() / 255.0 / probe < SOLID_MIN_TOTAL * side:
+        return None
+    return _bars(ink, max(3, int(side * SOLID_WALL_THICKNESS)), side * SOLID_MIN_LEN, side * SOLID_MIN_EXTENT)
+
+
 def _double_lines(ink: np.ndarray, side: int) -> np.ndarray:
     """Pairs of parallel straight strokes a wall-thickness apart."""
     min_len = side * DOUBLE_MIN_LEN
@@ -95,7 +122,11 @@ def detect_rooms(gray: np.ndarray) -> DetectionResult:
     # 2. Walls = (a) long straight strokes (text/furniture/ticks are short or curved) plus
     #    (b) shorter DOUBLE lines (two parallel strokes close together = a drawn wall), which keeps short
     #    partitions while ignoring single-line furniture edges.
-    walls = cv2.bitwise_or(_long_lines(ink, side * WALL_MIN_LEN), _double_lines(ink, side))
+    solid = _solid_walls(ink, side)
+    if solid is not None:
+        walls = solid  # plan draws walls as thick filled bars: the cleanest signal, furniture is thin
+    else:
+        walls = cv2.bitwise_or(_long_lines(ink, side * WALL_MIN_LEN), _double_lines(ink, side))
 
     # 3. Bridge door/window openings: close collinear gaps up to ~a door width, along each axis separately
     #    (so walls are extended straight, not blobbed).
