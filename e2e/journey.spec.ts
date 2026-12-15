@@ -99,3 +99,15 @@ test("calculator validates input and shows demo disclaimer", async ({ page }) =>
   await page.getByTestId("calc-submit").click();
   await expect(page.getByTestId("calc-result")).toBeVisible();
 });
+
+test("theme toggle switches dark/light and remembers the choice", async ({ page }) => {
+  await page.goto("/dashboard");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("radio", { name: "מצב בהיר" }).click();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.getByRole("radio", { name: "מצב כהה" }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+});

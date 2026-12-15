@@ -74,9 +74,9 @@ function Wizard() {
     <Card>
       <h3 className="font-bold">{title}</h3><p className="mb-3 text-xs text-slate-500">{hint}</p>
       <div className="mb-3 flex flex-wrap gap-2">
-        <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand"><ImagePlus className="h-4 w-4" aria-hidden />העלאת תמונות
+        <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-surface px-4 text-sm font-semibold hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand"><ImagePlus className="h-4 w-4" aria-hidden />העלאת תמונות
           <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" data-testid={`upload-${kind}`} onChange={(e) => { addFiles(e.target.files, kind); e.target.value = ""; }} /></label>
-        <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand sm:hidden"><Camera className="h-4 w-4" aria-hidden />צילום
+        <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-surface px-4 text-sm font-semibold hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand sm:hidden"><Camera className="h-4 w-4" aria-hidden />צילום
           <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { addFiles(e.target.files, kind); e.target.value = ""; }} /></label>
         <Button variant="soft" onClick={() => addDemo(kind)} data-testid={`demo-photo-${kind}`}>טעינת תמונת דמו</Button>
       </div>
@@ -88,7 +88,7 @@ function Wizard() {
             <img src={p.dataUrl} alt={p.label} className="h-16 w-20 rounded-lg object-cover" />
             <div className="min-w-0 flex-1"><Input aria-label="תיאור תמונה" value={p.label} onChange={(e) => patch({ photos: d.photos.map((x) => (x.id === p.id ? { ...x, label: e.target.value } : x)) })} className="h-8 text-xs" />
               <div className="mt-1 flex gap-1"><button aria-label="הזזה למעלה" className="rounded p-1 hover:bg-slate-200" onClick={() => patch({ photos: moveItem(d.photos, i, i - 1) })}><ChevronUp className="h-4 w-4" /></button><button aria-label="הזזה למטה" className="rounded p-1 hover:bg-slate-200" onClick={() => patch({ photos: moveItem(d.photos, i, i + 1) })}><ChevronDown className="h-4 w-4" /></button>
-                <button aria-label="הסרת תמונה" className="ms-auto rounded p-1 text-danger hover:bg-red-50" onClick={() => patch({ photos: d.photos.filter((x) => x.id !== p.id), analysis: null })}><Trash2 className="h-4 w-4" /></button></div></div>
+                <button aria-label="הסרת תמונה" className="ms-auto rounded p-1 text-danger hover:bg-danger-50" onClick={() => patch({ photos: d.photos.filter((x) => x.id !== p.id), analysis: null })}><Trash2 className="h-4 w-4" /></button></div></div>
           </div>))}
       </div>
     </Card>
@@ -100,7 +100,7 @@ function Wizard() {
       <ol className="mb-6 flex gap-1 overflow-x-auto pb-2" aria-label="שלבי האשף">
         {STEPS.map((s, i) => (
           <li key={s} className="flex-1 min-w-[84px]"><button disabled={i > d.step && !canNext} onClick={() => i <= d.step && go(i)} aria-current={i === d.step ? "step" : undefined}
-            className={cn("w-full rounded-xl px-2 py-2 text-xs font-semibold transition-colors", i === d.step ? "bg-brand text-white" : i < d.step ? "bg-brand-50 text-brand-700" : "bg-white text-slate-400")}>
+            className={cn("w-full rounded-xl px-2 py-2 text-xs font-semibold transition-colors", i === d.step ? "bg-brand text-on-brand" : i < d.step ? "bg-brand-50 text-brand-700" : "bg-surface text-slate-400")}>
             <span className="me-1">{i < d.step ? <Check className="inline h-3 w-3" /> : i + 1}</span>{s}</button></li>))}
       </ol>
       {error && <Notice tone="danger" className="mb-4">{error}</Notice>}
@@ -111,7 +111,7 @@ function Wizard() {
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {state.properties.map((p) => (
               <button key={p.id} onClick={() => patch({ propertyId: p.id, roomIds: p.id === d.propertyId ? d.roomIds : [] })} aria-pressed={d.propertyId === p.id} data-testid="wizard-property"
-                className={cn("rounded-2xl border-2 bg-white p-5 text-start shadow-card transition", d.propertyId === p.id ? "border-brand" : "border-transparent hover:border-brand-100")}>
+                className={cn("rounded-2xl border-2 bg-surface p-5 text-start shadow-card transition", d.propertyId === p.id ? "border-brand" : "border-transparent hover:border-brand-100")}>
                 <p className="font-bold">{p.name}</p><p className="text-sm text-slate-500">{p.city} · {p.totalAreaSqm} מ״ר</p></button>))}
           </div>
           <Link href="/properties" className="text-sm text-brand underline">יצירת נכס חדש</Link>
@@ -132,7 +132,7 @@ function Wizard() {
         <Card><h2 className="mb-1 text-lg font-bold">היקף העבודה</h2><p className="mb-4 text-sm text-slate-500">אפשר לבחור כמה סוגי עבודות.</p>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label="סוגי עבודה">
             {WORK_CATEGORIES.map((c) => (
-              <label key={c} className={cn("flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3 text-sm font-medium transition", d.scope.includes(c) ? "border-brand bg-brand-50" : "border-slate-100 bg-white hover:border-brand-100")}>
+              <label key={c} className={cn("flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3 text-sm font-medium transition", d.scope.includes(c) ? "border-brand bg-brand-50" : "border-slate-100 bg-surface hover:border-brand-100")}>
                 <input type="checkbox" className="h-4 w-4 accent-brand" checked={d.scope.includes(c)} onChange={() => patch({ scope: d.scope.includes(c) ? d.scope.filter((x) => x !== c) : [...d.scope, c] })} />{WORK_LABEL[c]}</label>))}
           </div>
           <div className="mt-4"><Field label="דרישות נוספות (טקסט חופשי)" htmlFor="notes"><Textarea id="notes" value={d.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder="למשל: מקלחון זכוכית, ריצוף גדול פורמט…" /></Field></div></Card>)}

@@ -41,7 +41,7 @@ export default function ForecastPage({ params }: { params: Promise<{ id: string 
   return (
     <div className="space-y-6">
       <Notice tone="info" title="תחזית דטרמיניסטית">כל הסכומים מחושבים בקוד (לא על ידי AI). ההנחות להלן ניתנות לשינוי ומשפיעות מיידית. התחזית מבוססת על ההצעה: <b>{quote.contractorName}</b>.</Notice>
-      <div className="flex gap-1 rounded-xl bg-white p-1 shadow-card w-fit" role="tablist" aria-label="תרחישים">{(["optimistic", "expected", "high"] as ScenarioId[]).map((s) => <button key={s} role="tab" aria-selected={scn === s} data-testid={`scn-${s}`} onClick={() => setScn(s)} className={cn("rounded-lg px-4 py-2 text-sm font-semibold", scn === s ? "bg-brand text-white" : "text-slate-600")}>{SCENARIO_LABEL[s]}</button>)}</div>
+      <div className="flex gap-1 rounded-xl bg-surface p-1 shadow-card w-fit" role="tablist" aria-label="תרחישים">{(["optimistic", "expected", "high"] as ScenarioId[]).map((s) => <button key={s} role="tab" aria-selected={scn === s} data-testid={`scn-${s}`} onClick={() => setScn(s)} className={cn("rounded-lg px-4 py-2 text-sm font-semibold", scn === s ? "bg-brand text-on-brand" : "text-slate-600")}>{SCENARIO_LABEL[s]}</button>)}</div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="תקציב מקורי" value={formatILS(f.budget)} />
         <Stat label="הצעה שנבחרה (כולל מע״מ)" value={formatILS(f.quoteTotal)} />
