@@ -5,6 +5,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Room } from "@/lib/schemas";
 import { centroid, toMeters } from "@/lib/geometry";
 import { sunDirection, wallSegments } from "@/lib/house3d";
+import { furnishHome } from "@/lib/furnish";
 import { Button } from "./ui";
 import { cn } from "@/lib/cn";
 import { useTheme, type Theme } from "./theme-toggle";
@@ -25,7 +26,7 @@ export function House3D({ rooms, plan, selectedIds, onSelect, showcase = false, 
   const [theme] = useTheme();
   const themeRef = useRef<Theme>(theme);
   const mount = useRef<HTMLDivElement>(null);
-  const api = useRef<{ setTheme: (t: Theme) => void; setSun: (h: number) => void; setRoof: (v: boolean) => void; topDown: () => void; focus: (id: string | null) => void; enter: (id: string) => void; exit: () => void } | null>(null);
+  const api = useRef<{ setTheme: (t: Theme) => void; setSun: (h: number) => void; setRoof: (v: boolean) => void; setFurniture: (v: boolean) => void; topDown: () => void; focus: (id: string | null) => void; enter: (id: string) => void; exit: () => void } | null>(null);
   const onSelectRef = useRef(onSelect);
   useEffect(() => { onSelectRef.current = onSelect; }, [onSelect]);
   const [hour, setHour] = useState(showcase ? 18.5 : 13);
@@ -33,6 +34,7 @@ export function House3D({ rooms, plan, selectedIds, onSelect, showcase = false, 
   const selectedRef = useRef<string | null>(null);
   const [roof, setRoof] = useState(false);
   const [inside, setInside] = useState(false);
+  const [furniture, setFurniture] = useState(true);
 
   useEffect(() => {
     const el = mount.current;
@@ -91,6 +93,24 @@ export function House3D({ rooms, plan, selectedIds, onSelect, showcase = false, 
       box.rotation.y = -Math.atan2(s.z2 - s.z1, s.x2 - s.x1);
       box.castShadow = true; box.receiveShadow = true;
       scene.add(box);
+    }
+
+    // Illustrative dressing: doors/windows at shared and outer walls, furniture by room type (see lib/furnish.ts)
+    const dressing = furnishHome(rooms, plan);
+    const furnitureObjs: THREE.Object3D[] = [];
+    const doorMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2b }), glassMat = new THREE.MeshStandardMaterial({ color: 0x9fd3f0, transparent: true, opacity: 0.5, roughness: 0.1 });
+    for (const o of dressing.openings) {
+      const door = o.kind === "door", h = door ? 2.05 : 1.2, t = WALL_THICKNESS + 0.04;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(o.horizontal ? o.widthM : t, h, o.horizontal ? t : o.widthM), door ? doorMat : glassMat);
+      mesh.position.set(o.x, door ? h / 2 : 0.9 + h / 2, o.z);
+      scene.add(mesh); furnitureObjs.push(mesh);
+    }
+    const furnMats = new Map<number, THREE.MeshStandardMaterial>();
+    for (const f of dressing.furniture) {
+      let mat = furnMats.get(f.color); if (!mat) { mat = new THREE.MeshStandardMaterial({ color: f.color, roughness: 0.8 }); furnMats.set(f.color, mat); }
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(f.w, f.h, f.d), mat);
+      mesh.position.set(f.x, (f.y ?? 0) + f.h / 2 + 0.01, f.z); mesh.castShadow = true; mesh.receiveShadow = true;
+      scene.add(mesh); furnitureObjs.push(mesh);
     }
 
     // Roof slab (toggle): lifts away to look "above the home"
@@ -170,6 +190,7 @@ export function House3D({ rooms, plan, selectedIds, onSelect, showcase = false, 
         floors.forEach((m, rid) => (m.material as THREE.MeshStandardMaterial).color.setHex(rid === selectedRef.current ? p.selected : p.floors[rooms.find((r) => r.id === rid)?.type ?? "other"] ?? p.floors.other));
         api.current?.setSun(hourRef.current);
       },
+      setFurniture: (v) => furnitureObjs.forEach((m) => { m.visible = v; }),
       setRoof: (v) => roofMeshes.forEach((m) => { m.visible = v; }),
       topDown: () => { camera.position.set(cx, span * 1.6, cz + 0.01); controls.target.set(cx, 0, cz); },
       enter: (id) => {
@@ -209,6 +230,7 @@ export function House3D({ rooms, plan, selectedIds, onSelect, showcase = false, 
   useEffect(() => { hourRef.current = hour; api.current?.setSun(hour); }, [hour]);
   useEffect(() => { themeRef.current = theme; api.current?.setTheme(theme); }, [theme, rooms, plan, showcase]);
   useEffect(() => { if (!inside) api.current?.setRoof(roof); }, [roof, inside]);
+  useEffect(() => { api.current?.setFurniture(furniture); }, [furniture, rooms, plan, showcase]);
   useEffect(() => { api.current?.focus(selectedIds[0] ?? null); }, [selectedIds, rooms, plan]);
 
   if (showcase) return <div ref={mount} className={cn("h-full min-h-[320px] w-full overflow-hidden", className)} role="img" aria-label="הדמיית תלת־ממד של הבית (הדגמה)" />;
@@ -216,6 +238,7 @@ export function House3D({ rooms, plan, selectedIds, onSelect, showcase = false, 
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
         <Button size="sm" variant="secondary" onClick={() => setRoof((v) => !v)}>{roof ? "הסרת גג" : "הוספת גג"}</Button>
+        <Button size="sm" variant="secondary" onClick={() => setFurniture((v) => !v)}>{furniture ? "הסתרת ריהוט" : "הצגת ריהוט"}</Button>
         <Button size="sm" variant="secondary" onClick={() => { setInside(false); setRoof(false); api.current?.exit(); api.current?.topDown(); }}>מבט מלמעלה</Button>
         {inside
           ? <Button size="sm" onClick={() => { setInside(false); setRoof(false); api.current?.exit(); }}>יציאה מהחדר</Button>
@@ -226,7 +249,7 @@ export function House3D({ rooms, plan, selectedIds, onSelect, showcase = false, 
         </label>
       </div>
       <div ref={mount} className={cn("h-[440px] w-full overflow-hidden rounded-xl border border-slate-200", className)} role="img" aria-label="תצוגת תלת־ממד של הדירה" />
-      <p className="mt-2 text-xs text-slate-500">הדגמה: המודל מופק אוטומטית מהחדרים השמורים (מועמדים עד לאימות) ואינו מדידה. גרירה לסיבוב, גלגלת לזום, לחיצה על רצפה לבחירת חדר ואז &quot;כניסה לחדר&quot; (גרירה להסתכלות סביב). בשעות הערב נדלקים אורות. השמש והאור הם הדמיה בלבד.</p>
+      <p className="mt-2 text-xs text-slate-500">הדגמה: המודל מופק אוטומטית מהחדרים השמורים (מועמדים עד לאימות) ואינו מדידה. הדלתות, החלונות והריהוט הם הדגמה בלבד: הדלתות מוצבות בין חדרים סמוכים, החלונות בקירות חיצוניים והריהוט לפי סוג החדר, ולא זוהו מהתוכנית. גרירה לסיבוב, גלגלת לזום, לחיצה על רצפה לבחירת חדר ואז &quot;כניסה לחדר&quot; (גרירה להסתכלות סביב). בשעות הערב נדלקים אורות. השמש והאור הם הדמיה בלבד.</p>
     </div>
   );
 }
