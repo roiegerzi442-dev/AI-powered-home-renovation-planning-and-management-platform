@@ -16,3 +16,4 @@
 ## Phase 3 — Live AI: 🟡 3D view of rooms (three.js, demo illustration); automatic room detection from plan images (OpenCV service `services/floorplan` + `/api/floorplan/detect`, candidates only, needs deploy + env vars; separates spaces joined by openings and flags hallways as "מסדרון" candidates); all other AI features still simulated Design: dark/light theme (CSS-variable tokens, toggle in header, saved in localStorage), 3D home hero on dashboard and landing.
 ## Phase 4 — Contractor marketplace: ⬜ (routes marked "בקרוב")
 ## Phase 5 — Advanced: 🟡 forecast/change orders in demo; assistant, invoice AI, market aggregation ⬜
+- ריהוט, דלתות וחלונות בהדמיית ה-3D (הדגמה, נגזר מהגיאומטריה וסוג החדר; src/lib/furnish.ts)
