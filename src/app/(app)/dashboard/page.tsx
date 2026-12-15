@@ -1,11 +1,25 @@
 "use client";
 import Link from "next/link";
-import { AlertTriangle, Building2, CalendarClock, Sparkles } from "lucide-react";
+import dynamic from "next/dynamic";
+import { AlertTriangle, ArrowLeft, Building2, CalendarClock, Maximize2, Sparkles, Wallet } from "lucide-react";
 import { useStore } from "@/components/store";
 import { BudgetChart } from "@/components/charts";
 import { Badge, Card, CardTitle, EmptyState, LinkButton, PageHeader, Stat } from "@/components/ui";
 import { scenariosFor, selectedQuote } from "@/lib/project-finance";
 import { formatILS, sum } from "@/lib/money";
+
+const House3D = dynamic(() => import("@/components/house-3d").then((m) => m.House3D), { ssr: false, loading: () => <div className="grid h-full min-h-[320px] place-items-center text-sm text-slate-500">טוען הדמיה…</div> });
+
+/** Circular progress (done / total). */
+function Ring({ pct, label }: { pct: number; label: string }) {
+  const r = 42, c = 2 * Math.PI * r;
+  return (
+    <div className="relative grid h-28 w-28 shrink-0 place-items-center" role="img" aria-label={`${label}: ${pct}%`}>
+      <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90"><circle cx="50" cy="50" r={r} fill="none" strokeWidth="9" stroke="rgb(var(--slate-200))" /><circle cx="50" cy="50" r={r} fill="none" strokeWidth="9" strokeLinecap="round" stroke="rgb(var(--brand))" strokeDasharray={`${(pct / 100) * c} ${c}`} style={{ filter: "drop-shadow(0 0 6px rgb(var(--brand) / .6))" }} /></svg>
+      <span className="text-2xl font-extrabold text-ink">{pct}%</span>
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const { state } = useStore();
@@ -18,9 +32,38 @@ export default function Dashboard() {
   const pendingQuotes = active.filter((p) => p.quotes.length && !p.selectedQuoteId);
   const alerts = withForecast.filter((r) => r.f!.status !== "ok");
   const milestones = active.flatMap((p) => p.milestones.filter((m) => !m.done).map((m) => ({ ...m, project: p.name }))).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 4);
+  const home = state.properties.find((p) => p.rooms.length) ?? state.properties[0];
+  const allMs = active.flatMap((p) => p.milestones);
+  const pct = allMs.length ? Math.round((allMs.filter((m) => m.done).length / allMs.length) * 100) : 0;
+  const hero = home && (
+    <section aria-label="הדמיית הבית" className="mb-6 grid gap-4 lg:grid-cols-12">
+      <Card className="relative overflow-hidden p-0 lg:col-span-8">
+        <div className="absolute inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-2 p-4">
+          <div><h2 className="text-lg font-extrabold text-ink">{home.name}</h2><p className="text-xs text-slate-500">{home.totalAreaSqm} מ״ר · {home.rooms.length} חללים</p></div>
+          <Badge tone="warning">הדמיה · הדגמה</Badge>
+        </div>
+        <div className="h-[420px] sm:h-[480px]">{home.rooms.length ? <House3D rooms={home.rooms} plan={home.plan} selectedIds={[]} onSelect={() => undefined} showcase /> : <div className="grid h-full place-items-center p-6 text-center text-sm text-slate-500">הוסיפו חדרים לנכס כדי לראות את ההדמיה שלו.</div>}</div>
+        <div className="flex flex-wrap gap-2 border-t border-slate-200 p-3">
+          {home.rooms.slice(0, 7).map((r) => <span key={r.id} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs"><b className="text-ink">{r.name}</b> <span className="text-slate-500">· {r.areaSqm} מ״ר</span></span>)}
+        </div>
+        <p className="px-4 pb-3 text-[11px] text-slate-400">ההדמיה מופקת אוטומטית מהחדרים השמורים (מועמדים עד לאימות) ואינה מדידה. סיבוב אוטומטי; לתצוגה אינטראקטיבית מלאה היכנסו לנכס.</p>
+      </Card>
+      <div className="grid gap-4 lg:col-span-4">
+        <Card className="animate-rise"><div className="flex items-center gap-2 text-xs font-medium text-slate-500"><Wallet className="h-4 w-4 text-brand" aria-hidden />תחזית עלות שיפוץ</div>
+          <p className="mt-1 text-3xl font-extrabold text-ink"><span className="num">{formatILS(forecast)}</span></p>
+          <p className="mt-1 text-xs text-slate-500">תקציב {formatILS(budget)} · {forecast > budget ? "חריגה צפויה" : "בתוך התקציב"} · מחירים להמחשה</p>
+          <LinkButton href="/projects" variant="secondary" size="sm" className="mt-3">פירוט עלויות <ArrowLeft className="h-4 w-4" aria-hidden /></LinkButton></Card>
+        <Card className="animate-rise"><CardTitle>התקדמות השיפוץ</CardTitle>
+          <div className="flex items-center gap-4"><Ring pct={pct} label="התקדמות אבני דרך" /><p className="text-sm text-slate-600">{allMs.length ? `${allMs.filter((m) => m.done).length} מתוך ${allMs.length} אבני דרך הושלמו` : "עדיין לא הוגדרו אבני דרך."}</p></div></Card>
+        <Card className="animate-rise"><CardTitle><Maximize2 className="me-1 inline h-4 w-4 text-brand" aria-hidden />הנכס</CardTitle>
+          <LinkButton href={`/properties/${home.id}`} size="sm">לצפייה מלאה בנכס</LinkButton> <LinkButton href="/projects/new" variant="secondary" size="sm">שיפוץ חדש</LinkButton></Card>
+      </div>
+    </section>
+  );
   return (
     <>
       <PageHeader title="שלום, בעלי הדירה 👋" subtitle="סקירה של הנכסים, הפרויקטים והתקציב שלך." actions={<LinkButton href="/projects/new">שיפוץ חדש</LinkButton>} />
+      {hero}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="הנכסים שלי" value={state.properties.length} sub={`${state.properties.reduce((s, p) => s + p.rooms.length, 0)} חללים`} />
         <Stat label="פרויקטים פעילים" value={active.length} sub={`${pendingQuotes.length} ממתינים לבחירת הצעה`} />

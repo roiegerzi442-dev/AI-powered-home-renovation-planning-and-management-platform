@@ -82,9 +82,9 @@ export default function PropertyPage({ params }: { params: Promise<{ id: string 
       {msg && <Notice tone={msg.tone} className="mb-4">{msg.text}</Notice>}
       {editInfo && <Card className="mb-6"><PropertyFormView defaults={property} submitLabel="שמירת שינויים" onSubmit={(v) => guard(() => { run((r) => r.updateProperty(id, v)); setEditInfo(false); }, "הפרטים נשמרו")} /></Card>}
 
-      <div role="tablist" aria-label="תצוגות נכס" className="mb-4 flex gap-1 rounded-xl bg-white p-1 shadow-card w-fit">
+      <div role="tablist" aria-label="תצוגות נכס" className="mb-4 flex gap-1 rounded-xl bg-surface p-1 shadow-card w-fit">
         {([["plan", "תכנית אינטראקטיבית", Map], ["3d", "תצוגת 3D", Box], ["list", "רשימת חדרים", ListChecks], ["original", "תכנית מקורית", ScanLine]] as const).map(([t, l, Icon]) => (
-          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold", tab === t ? "bg-brand text-white" : "text-slate-600 hover:bg-slate-50")}><Icon className="h-4 w-4" aria-hidden />{l}</button>
+          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold", tab === t ? "bg-brand text-on-brand" : "text-slate-600 hover:bg-slate-50")}><Icon className="h-4 w-4" aria-hidden />{l}</button>
         ))}
       </div>
 

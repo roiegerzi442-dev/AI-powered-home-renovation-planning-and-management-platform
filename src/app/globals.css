@@ -2,15 +2,60 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { --brand: #7047EB; --navy: #151C32; --canvas: #F7F8FC; }
+/* Light theme (warm cream + amber). Channels are "R G B" so Tailwind can add opacity. */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --canvas: 251 247 241; --surface: 255 255 255; --surface-2: 252 249 244;
+  --ink: 33 24 16; --ink-2: 74 62 52; --navy: 31 24 19;
+  --slate-50: 250 247 243; --slate-100: 243 238 231; --slate-200: 232 225 216; --slate-300: 207 198 187; --slate-400: 160 150 139;
+  --slate-500: 117 107 97; --slate-600: 87 78 69; --slate-700: 61 53 46; --slate-800: 40 34 29; --slate-900: 24 20 17;
+  --brand: 217 112 10; --brand-50: 255 243 226; --brand-100: 255 230 196; --brand-200: 253 205 140; --brand-600: 184 92 6; --brand-700: 146 64 14; --on-brand: 255 255 255;
+  --success: 22 163 74; --success-50: 232 247 238; --success-ink: 21 128 61;
+  --warning: 202 138 4; --warning-50: 254 247 205; --warning-ink: 133 77 14;
+  --danger: 220 38 38; --danger-50: 254 226 226; --danger-ink: 153 27 27;
+  --shadow-card: 0 1px 2px rgba(60, 36, 12, .05), 0 6px 22px rgba(60, 36, 12, .07);
+  --glow: rgba(245, 158, 43, .16);
+  --rf-living: #F6E7D2; --rf-kitchen: #FDE9C9; --rf-bedroom: #E9E4F3; --rf-office: #E3EFDD; --rf-bathroom: #D8EBEC; --rf-toilet: #DCEBEC; --rf-hallway: #F0EBE3; --rf-balcony: #E8F0D6; --rf-other: #EFEAE2; --rf-selected: #FDCD8C;
+  --plan-bg: #FBF8F3; --plan-line: #E4DCCF; --plan-wall: #8C7F70; --plan-text: #211810; --plan-text-2: #574E45;
+}
+/* Dark theme (near-black + glowing amber), like the home-screen concept. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: 10 10 12; --surface: 22 22 26; --surface-2: 28 28 33;
+  --ink: 245 241 235; --ink-2: 200 192 182; --navy: 14 14 17;
+  --slate-50: 24 24 28; --slate-100: 31 31 36; --slate-200: 44 44 50; --slate-300: 66 66 74; --slate-400: 136 131 124;
+  --slate-500: 166 160 152; --slate-600: 190 184 175; --slate-700: 212 206 197; --slate-800: 230 225 218; --slate-900: 245 241 235;
+  --brand: 245 158 43; --brand-50: 43 30 15; --brand-100: 62 41 16; --brand-200: 253 186 116; --brand-600: 251 176 64; --brand-700: 253 186 116; --on-brand: 26 15 0;
+  --success: 74 222 128; --success-50: 17 38 26; --success-ink: 134 239 172;
+  --warning: 250 204 21; --warning-50: 44 36 8; --warning-ink: 253 224 71;
+  --danger: 248 113 113; --danger-50: 52 21 21; --danger-ink: 252 165 165;
+  --shadow-card: 0 0 0 1px rgba(255, 255, 255, .04), 0 12px 36px rgba(0, 0, 0, .55);
+  --glow: rgba(245, 158, 43, .14);
+  --rf-living: #4A3A27; --rf-kitchen: #55401F; --rf-bedroom: #3A3550; --rf-office: #2F4533; --rf-bathroom: #274247; --rf-toilet: #2A4248; --rf-hallway: #3A352E; --rf-balcony: #384328; --rf-other: #38342E; --rf-selected: #9A5E14;
+  --plan-bg: #131316; --plan-line: #2E2E34; --plan-wall: #8F877B; --plan-text: #F5F1EB; --plan-text-2: #C8C0B6;
+}
+
 html { scroll-behavior: smooth; }
-body { background: var(--canvas); color: var(--navy); font-family: var(--font-heebo), Heebo, Assistant, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
+body {
+  background-color: rgb(var(--canvas)); color: rgb(var(--ink));
+  background-image: radial-gradient(900px 500px at 85% -10%, var(--glow), transparent 70%), radial-gradient(700px 420px at 0% 100%, var(--glow), transparent 70%);
+  background-attachment: fixed;
+  font-family: var(--font-heebo), Heebo, Assistant, system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+}
+:focus-visible { outline: 2px solid rgb(var(--brand)); outline-offset: 2px; border-radius: 6px; }
 .num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; display: inline-block; }
+.glass { background: linear-gradient(145deg, rgb(var(--surface) / .92), rgb(var(--surface-2) / .82)); backdrop-filter: blur(14px); }
+.text-gradient { background: linear-gradient(120deg, rgb(var(--brand-600)), rgb(var(--brand))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-theme="dark"] .text-gradient { background-image: linear-gradient(120deg, rgb(var(--brand)), rgb(var(--brand-200))); }
+.btn-glow { background-image: linear-gradient(135deg, rgb(var(--brand-600)), rgb(var(--brand))); }
+[data-theme="dark"] [data-theme="dark"] .text-gradient { background-image: linear-gradient(120deg, rgb(var(--brand)), rgb(var(--brand-200))); }
+.btn-glow { background-image: linear-gradient(135deg, rgb(var(--brand)), rgb(253 186 116)); }
+input[type="range"] { accent-color: rgb(var(--brand)); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 @media print {
+  :root, [data-theme="dark"] { color-scheme: light; --canvas: 255 255 255; --surface: 255 255 255; --ink: 20 20 20; --ink-2: 60 60 60; --slate-500: 90 90 90; --slate-600: 70 70 70; }
   aside, .no-print, header { display: none !important; }
-  body { background: #fff; }
+  body { background: #fff; color: #111; background-image: none; }
   main { padding: 0 !important; }
   .print-card { box-shadow: none !important; border: 1px solid #ddd !important; }
 }

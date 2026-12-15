@@ -13,8 +13,8 @@ export function JourneyDemo() {
   const [i, setI] = useState(0);
   return (
     <div className="mt-6 grid gap-4 md:grid-cols-[260px_1fr]">
-      <div role="tablist" aria-label="שלבי המסע" className="flex gap-2 overflow-x-auto md:flex-col">{STEPS.map(([t], n) => <button key={t} role="tab" aria-selected={i === n} onClick={() => setI(n)} className={cn("whitespace-nowrap rounded-xl px-4 py-3 text-start text-sm font-semibold transition", i === n ? "bg-brand text-white" : "bg-canvas text-slate-600 hover:bg-brand-50")}>{t}</button>)}</div>
-      <div role="tabpanel" className="flex min-h-40 items-center rounded-2xl bg-canvas p-8 text-lg font-medium text-navy-700">{STEPS[i][1]}</div>
+      <div role="tablist" aria-label="שלבי המסע" className="flex gap-2 overflow-x-auto md:flex-col">{STEPS.map(([t], n) => <button key={t} role="tab" aria-selected={i === n} onClick={() => setI(n)} className={cn("whitespace-nowrap rounded-xl px-4 py-3 text-start text-sm font-semibold transition", i === n ? "bg-brand text-on-brand" : "bg-canvas text-slate-600 hover:bg-brand-50")}>{t}</button>)}</div>
+      <div role="tabpanel" className="flex min-h-40 items-center rounded-2xl bg-canvas p-8 text-lg font-medium text-ink-2">{STEPS[i][1]}</div>
     </div>
   );
 }

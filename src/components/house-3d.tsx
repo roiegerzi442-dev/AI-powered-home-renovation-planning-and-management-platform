@@ -6,22 +6,31 @@ import type { Room } from "@/lib/schemas";
 import { centroid, toMeters } from "@/lib/geometry";
 import { sunDirection, wallSegments } from "@/lib/house3d";
 import { Button } from "./ui";
+import { cn } from "@/lib/cn";
+import { useTheme, type Theme } from "./theme-toggle";
 
-const FILL: Record<string, number> = { living: 0xede7fd, kitchen: 0xfff0db, bedroom: 0xe4eefb, office: 0xe3f5ea, bathroom: 0xd9f0f4, toilet: 0xddeff2, hallway: 0xf0f1f6, balcony: 0xeaf4dd, other: 0xe9ebf3 };
-const SELECTED = 0xb7a2f8;
+type Palette = { floors: Record<string, number>; selected: number; ground: number; wall: number; roof: number; bgBase: number; label: string; labelText: string; lampBase: number };
+const PALETTES: Record<Theme, Palette> = {
+  light: { floors: { living: 0xf6e7d2, kitchen: 0xfde9c9, bedroom: 0xe9e4f3, office: 0xe3efdd, bathroom: 0xd8ebec, toilet: 0xdcebec, hallway: 0xf0ebe3, balcony: 0xe8f0d6, other: 0xefeae2 }, selected: 0xfdcd8c, ground: 0xfff9ef, wall: 0xffffff, roof: 0xd9cfc0, bgBase: 0xf5efe6, label: "rgba(255,255,255,0.88)", labelText: "#211810", lampBase: 0 },
+  dark: { floors: { living: 0x6b5236, kitchen: 0x7a5a2a, bedroom: 0x4f476e, office: 0x3f5f45, bathroom: 0x35585f, toilet: 0x375860, hallway: 0x4f483e, balcony: 0x4e5c37, other: 0x4a463e }, selected: 0xe08a1e, ground: 0x141417, wall: 0xe9e2d6, roof: 0x2a2724, bgBase: 0x0a0a0c, label: "rgba(20,20,24,0.88)", labelText: "#f5f1eb", lampBase: 0.5 },
+};
 const WALL_THICKNESS = 0.15;
 
 const MAX_LAMPS = 10;
 
-type Props = { rooms: Room[]; plan: { widthM: number; heightM: number }; selectedIds: string[]; onSelect: (ids: string[]) => void };
+type Props = { rooms: Room[]; plan: { widthM: number; heightM: number }; selectedIds: string[]; onSelect: (ids: string[]) => void; /** Read-only hero view: slow auto-rotation, no toolbar, no hint text. */ showcase?: boolean; className?: string };
 
 /** Interactive 3D illustration of the stored room geometry (orbit/zoom, click a room, roof toggle, sun slider). */
-export function House3D({ rooms, plan, selectedIds, onSelect }: Props) {
+export function House3D({ rooms, plan, selectedIds, onSelect, showcase = false, className }: Props) {
+  const [theme] = useTheme();
+  const themeRef = useRef<Theme>(theme);
   const mount = useRef<HTMLDivElement>(null);
-  const api = useRef<{ setSun: (h: number) => void; setRoof: (v: boolean) => void; topDown: () => void; focus: (id: string | null) => void; enter: (id: string) => void; exit: () => void } | null>(null);
+  const api = useRef<{ setTheme: (t: Theme) => void; setSun: (h: number) => void; setRoof: (v: boolean) => void; topDown: () => void; focus: (id: string | null) => void; enter: (id: string) => void; exit: () => void } | null>(null);
   const onSelectRef = useRef(onSelect);
   useEffect(() => { onSelectRef.current = onSelect; }, [onSelect]);
-  const [hour, setHour] = useState(13);
+  const [hour, setHour] = useState(showcase ? 18.5 : 13);
+  const hourRef = useRef(hour);
+  const selectedRef = useRef<string | null>(null);
   const [roof, setRoof] = useState(false);
   const [inside, setInside] = useState(false);
 
@@ -29,7 +38,8 @@ export function House3D({ rooms, plan, selectedIds, onSelect }: Props) {
     const el = mount.current;
     if (!el) return;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf3f5fb);
+    const pal = () => PALETTES[themeRef.current];
+    scene.background = new THREE.Color(pal().bgBase);
     const w = () => el.clientWidth || 600, h = () => el.clientHeight || 420;
     const camera = new THREE.PerspectiveCamera(45, w() / h(), 0.1, 500);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -46,7 +56,7 @@ export function House3D({ rooms, plan, selectedIds, onSelect }: Props) {
     const iso = () => { camera.position.set(cx + span * 0.35, span * 1.15, cz + span * 0.75); controls.target.set(cx, 0, cz); };
     iso();
 
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xb8bfd6, 0.7);
+    const hemi = new THREE.HemisphereLight(0xfff4e6, 0xb8aa96, 0.7);
     const sun = new THREE.DirectionalLight(0xffffff, 1);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -55,7 +65,7 @@ export function House3D({ rooms, plan, selectedIds, onSelect }: Props) {
     scene.add(hemi, sun, sun.target);
     sun.target.position.set(cx, 0, cz);
 
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(span * 3, span * 3), new THREE.MeshStandardMaterial({ color: 0xe6e9f2 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(span * 3, span * 3), new THREE.MeshStandardMaterial({ color: pal().ground }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(cx, -0.02, cz); ground.receiveShadow = true;
     scene.add(ground);
 
@@ -65,7 +75,7 @@ export function House3D({ rooms, plan, selectedIds, onSelect }: Props) {
     for (const r of rooms) {
       const m = toMeters(r.polygon, plan.widthM, plan.heightM);
       const shape = new THREE.Shape(m.map((p) => new THREE.Vector2(p.x, p.y)));
-      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: FILL[r.type] ?? FILL.other, side: THREE.DoubleSide }));
+      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: pal().floors[r.type] ?? pal().floors.other, side: THREE.DoubleSide }));
       mesh.rotation.x = Math.PI / 2; // shape (x, y) -> world (x, z)
       mesh.position.y = 0.01;
       mesh.receiveShadow = true;
@@ -74,7 +84,7 @@ export function House3D({ rooms, plan, selectedIds, onSelect }: Props) {
     }
 
     // Walls
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+    const wallMat = new THREE.MeshStandardMaterial({ color: pal().wall });
     for (const s of wallSegments(rooms, plan)) {
       const box = new THREE.Mesh(new THREE.BoxGeometry(s.length, s.heightM, WALL_THICKNESS), wallMat);
       box.position.set((s.x1 + s.x2) / 2, s.heightM / 2, (s.z1 + s.z2) / 2);
@@ -87,7 +97,7 @@ export function House3D({ rooms, plan, selectedIds, onSelect }: Props) {
     const roofMeshes: THREE.Mesh[] = [];
     for (const r of rooms) {
       const m = toMeters(r.polygon, plan.widthM, plan.heightM);
-      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(m.map((p) => new THREE.Vector2(p.x, p.y)))), new THREE.MeshStandardMaterial({ color: 0xd4d9e8, side: THREE.DoubleSide }));
+      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(m.map((p) => new THREE.Vector2(p.x, p.y)))), new THREE.MeshStandardMaterial({ color: pal().roof, side: THREE.DoubleSide }));
       mesh.rotation.x = Math.PI / 2; mesh.position.y = r.ceilingHeightM; mesh.visible = false; mesh.castShadow = true;
       scene.add(mesh); roofMeshes.push(mesh);
     }
@@ -101,8 +111,8 @@ export function House3D({ rooms, plan, selectedIds, onSelect }: Props) {
       const c = centroid(toMeters(r.polygon, plan.widthM, plan.heightM));
       const cv = document.createElement("canvas"); cv.width = 256; cv.height = 64;
       const g = cv.getContext("2d")!;
-      g.fillStyle = "rgba(255,255,255,0.85)"; g.fillRect(0, 0, 256, 64);
-      g.fillStyle = "#1d2440"; g.font = "bold 26px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillStyle = pal().label; g.fillRect(0, 0, 256, 64);
+      g.fillStyle = pal().labelText; g.font = "bold 26px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
       g.fillText(r.name.length > 18 ? `${r.name.slice(0, 17)}…` : r.name, 128, 32);
       const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true }));
       spr.scale.set(2.4, 0.6, 1); spr.position.set(c.x, 0.6, c.y); spr.renderOrder = 10;
@@ -143,11 +153,22 @@ export function House3D({ rooms, plan, selectedIds, onSelect }: Props) {
         const d = sunDirection(hr);
         sun.position.set(cx + d.x * span * 1.5, d.y * span * 1.5, cz + d.z * span);
         sun.intensity = d.intensity * 1.1;
-        hemi.intensity = 0.55 + d.intensity * 0.6;
-        scene.background = new THREE.Color().setHSL(0.62, 0.35, 0.12 + d.intensity * 0.8);
-        const dark = Math.min(1, Math.max(0, (0.5 - d.intensity) / 0.35)); // lights come on as the sun gets low
+        hemi.intensity = (themeRef.current === "light" ? 1.5 : 0.55) + d.intensity * 0.6;
+        const base = new THREE.Color(pal().bgBase), sky = new THREE.Color().setHSL(0.09, 0.3, 0.12 + d.intensity * 0.8);
+        scene.background = themeRef.current === "dark" ? base.lerp(sky, d.intensity * 0.18) : base.lerp(new THREE.Color(0x3a322a), 1 - Math.min(1, d.intensity * 1.2));
+        const dark = Math.max(pal().lampBase, Math.min(1, Math.max(0, (0.5 - d.intensity) / 0.35))); // lights come on as the sun gets low (always warm at night in the dark theme)
         lampMat.emissiveIntensity = dark * 1.5;
-        lamps.forEach((l) => { l.intensity = dark * 14; });
+        lamps.forEach((l) => { l.intensity = dark * 9; });
+      },
+      setTheme: (t) => {
+        themeRef.current = t;
+        if (showcase) hourRef.current = t === "dark" ? 19.5 : 14; // hero: warm evening in the dark theme, daylight in the light one
+        const p = pal();
+        (ground.material as THREE.MeshStandardMaterial).color.setHex(p.ground);
+        wallMat.color.setHex(p.wall);
+        roofMeshes.forEach((m) => (m.material as THREE.MeshStandardMaterial).color.setHex(p.roof));
+        floors.forEach((m, rid) => (m.material as THREE.MeshStandardMaterial).color.setHex(rid === selectedRef.current ? p.selected : p.floors[rooms.find((r) => r.id === rid)?.type ?? "other"] ?? p.floors.other));
+        api.current?.setSun(hourRef.current);
       },
       setRoof: (v) => roofMeshes.forEach((m) => { m.visible = v; }),
       topDown: () => { camera.position.set(cx, span * 1.6, cz + 0.01); controls.target.set(cx, 0, cz); },
@@ -169,9 +190,10 @@ export function House3D({ rooms, plan, selectedIds, onSelect }: Props) {
         camera.fov = 45; camera.updateProjectionMatrix();
         controls.minDistance = 0; controls.maxPolarAngle = Math.PI / 2 - 0.02; iso();
       },
-      focus: (id) => floors.forEach((m, rid) => (m.material as THREE.MeshStandardMaterial).color.setHex(rid === id ? SELECTED : FILL[rooms.find((r) => r.id === rid)?.type ?? "other"] ?? FILL.other)),
+      focus: (id) => { selectedRef.current = id; floors.forEach((m, rid) => (m.material as THREE.MeshStandardMaterial).color.setHex(rid === id ? pal().selected : pal().floors[rooms.find((r) => r.id === rid)?.type ?? "other"] ?? pal().floors.other)); },
     };
-    api.current.setSun(13);
+    api.current.setSun(hourRef.current);
+    if (showcase) { controls.autoRotate = true; controls.autoRotateSpeed = 0.7; controls.enableZoom = false; }
 
     return () => {
       cancelAnimationFrame(raf); ro.disconnect();
@@ -182,12 +204,14 @@ export function House3D({ rooms, plan, selectedIds, onSelect }: Props) {
       el.removeChild(renderer.domElement);
       api.current = null;
     };
-  }, [rooms, plan]);
+  }, [rooms, plan, showcase]);
 
-  useEffect(() => { api.current?.setSun(hour); }, [hour]);
+  useEffect(() => { hourRef.current = hour; api.current?.setSun(hour); }, [hour]);
+  useEffect(() => { themeRef.current = theme; api.current?.setTheme(theme); }, [theme, rooms, plan, showcase]);
   useEffect(() => { if (!inside) api.current?.setRoof(roof); }, [roof, inside]);
   useEffect(() => { api.current?.focus(selectedIds[0] ?? null); }, [selectedIds, rooms, plan]);
 
+  if (showcase) return <div ref={mount} className={cn("h-full min-h-[320px] w-full overflow-hidden", className)} role="img" aria-label="הדמיית תלת־ממד של הבית (הדגמה)" />;
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
@@ -201,7 +225,7 @@ export function House3D({ rooms, plan, selectedIds, onSelect }: Props) {
           <span className="w-12 tabular-nums">{String(Math.floor(hour)).padStart(2, "0")}:{hour % 1 ? "30" : "00"}</span>
         </label>
       </div>
-      <div ref={mount} className="h-[440px] w-full overflow-hidden rounded-xl border border-slate-200" role="img" aria-label="תצוגת תלת־ממד של הדירה" />
+      <div ref={mount} className={cn("h-[440px] w-full overflow-hidden rounded-xl border border-slate-200", className)} role="img" aria-label="תצוגת תלת־ממד של הדירה" />
       <p className="mt-2 text-xs text-slate-500">הדגמה: המודל מופק אוטומטית מהחדרים השמורים (מועמדים עד לאימות) ואינו מדידה. גרירה לסיבוב, גלגלת לזום, לחיצה על רצפה לבחירת חדר ואז &quot;כניסה לחדר&quot; (גרירה להסתכלות סביב). בשעות הערב נדלקים אורות. השמש והאור הם הדמיה בלבד.</p>
     </div>
   );
