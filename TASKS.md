@@ -17,3 +17,4 @@
 ## Phase 4 — Contractor marketplace: ⬜ (routes marked "בקרוב")
 ## Phase 5 — Advanced: 🟡 forecast/change orders in demo; assistant, invoice AI, market aggregation ⬜
 - ריהוט, דלתות וחלונות בהדמיית ה-3D (הדגמה, נגזר מהגיאומטריה וסוג החדר; src/lib/furnish.ts)
+- 🟡 מחירון עבודות ארצי (404 פריטים) ומדריך בעלי מקצוע (8,226 רשומות) ב-Supabase: מיגרציות 0007 (סכמה+RLS לקריאה בלבד), 0008 (מחירון), 0009_* (בעלי מקצוע, 5 קבצים); נוצרו מ-RenovAI-National.xlsx ע״י `scripts/build-catalog-seed.py`. האתר (מצב מחובר): מאגר מחירים אמיתי, הוספת פריט מהמחירון לכתב כמויות (מע״מ מופחת, ללא מחיר ≠ אפס), עמוד /professionals. כל הנתונים לא מאומתים ומסומנים כך. מצב הדגמה ממשיך להשתמש בנתוני הדמו. טרם הורץ מול Supabase חי.

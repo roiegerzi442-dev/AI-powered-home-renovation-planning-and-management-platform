@@ -17,6 +17,7 @@ const NAV = [
   { href: "/quotes", label: "הצעות מחיר", icon: ReceiptText },
   { href: "/calculator", label: "מחשבון שיפוצים", icon: Calculator },
   { href: "/market-prices", label: "מאגר מחירים", icon: Tags },
+  { href: "/professionals", label: "בעלי מקצוע", icon: Hammer },
   { href: "/messages", label: "הודעות", icon: MessageSquare },
   { href: "/account", label: "החשבון שלי", icon: ShieldCheck },
   { href: "/settings", label: "הגדרות", icon: Settings },
