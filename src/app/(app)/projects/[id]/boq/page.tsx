@@ -9,13 +9,18 @@ import { withWaste } from "@/lib/geometry";
 import { formatILS, formatNumber, ils } from "@/lib/money";
 import { FINISH_MULT, PRICE_BOOK, PRICE_DISCLAIMER, priceByKey } from "@/lib/prices";
 import type { BoqItem } from "@/lib/schemas";
+import { usePriceList } from "@/lib/hooks/use-price-list";
+import { isEstimable, priceToBoqItem, REAL_PRICES_DISCLAIMER } from "@/lib/catalog";
 
 const SRC = { measured: "נמדד", derived: "נגזר ממידות", lump_estimate: "הערכה פאושלית", user: "הוזן ע״י המשתמש" } as const;
 const CONF = { high: ["גבוה", "success"], medium: ["בינוני", "warning"], low: ["נמוך", "danger"] } as const;
 
 export default function BoqPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { run } = useStore();
+  const { run, mode } = useStore();
+  const real = usePriceList(mode === "cloud");
+  const realItems = real.items?.filter(isEstimable) ?? null;
+  const [addReal, setAddReal] = useState("");
   const { project } = useProject(id);
   const [addKey, setAddKey] = useState(PRICE_BOOK[0].key);
   if (!project) return null;
@@ -27,6 +32,13 @@ export default function BoqPage({ params }: { params: Promise<{ id: string }> })
   const setQty = (i: BoqItem, q: number) => {
     if (!(q >= 0)) return;
     save(items.map((x) => (x.id === i.id ? { ...x, quantity: q, materialQuantity: x.materialUnit ? withWaste(q, x.wastePct) : null, quantitySource: "user", verification: "confirmed", confidence: "high" } : x)), { boqConfirmed: false });
+  };
+  const addFromCatalog = () => {
+    const p = realItems?.find((x) => x.id === addReal);
+    if (!p) return;
+    const seed = `user-${crypto.randomUUID()}`;
+    const it = priceToBoqItem(p, seed, items[0]?.roomIds ?? []);
+    if (it) { save([...items, it], { boqConfirmed: false }); setAddReal(""); }
   };
   const add = () => {
     const e = priceByKey(addKey), m = FINISH_MULT[project.finish];
@@ -58,6 +70,7 @@ export default function BoqPage({ params }: { params: Promise<{ id: string }> })
           <tfoot><tr><Td colSpan={6} className="font-bold">סה״כ משוער ללא מע״מ</Td><Td className="font-extrabold" colSpan={4}><span className="num" data-testid="boq-total">{formatILS(t.min)} – {formatILS(t.max)}</span></Td></tr>
             <tr><Td colSpan={6} className="font-bold">סה״כ משוער כולל מע״מ (18%)</Td><Td className="font-extrabold" colSpan={4}><span className="num">{formatILS(t.minInclVat)} – {formatILS(t.maxInclVat)}</span> <span className="text-xs font-normal text-slate-500">· אמצע {formatILS(t.midInclVat)}</span></Td></tr></tfoot></table></TableWrap>
         <div className="no-print mt-4 flex flex-wrap items-center gap-2"><Select aria-label="הוספת פריט" value={addKey} onChange={(e) => setAddKey(e.target.value)} className="max-w-xs">{PRICE_BOOK.map((p) => <option key={p.key} value={p.key}>{p.category} — {p.description}</option>)}</Select><Button variant="secondary" onClick={add}><Plus className="h-4 w-4" aria-hidden /> הוספת פריט</Button></div>
+        {realItems && <div className="no-print mt-3 flex flex-wrap items-center gap-2"><Select aria-label="הוספה מהמחירון הארצי" value={addReal} onChange={(e) => setAddReal(e.target.value)} className="max-w-md" data-testid="catalog-select"><option value="">הוספה מהמחירון הארצי…</option>{realItems.map((p) => <option key={p.id} value={p.id}>{p.category} — {p.name} ({p.unit})</option>)}</Select><Button variant="secondary" disabled={!addReal} onClick={addFromCatalog}><Plus className="h-4 w-4" aria-hidden /> הוספה מהמחירון</Button><p className="w-full text-xs text-slate-500">{REAL_PRICES_DISCLAIMER}</p></div>}
       </Card>
       <Card className="no-print flex flex-wrap items-center justify-between gap-3">
         {project.boqConfirmed ? <p className="font-semibold text-success">כתב הכמויות אושר ✔ — ניתן לעבור להשוואת הצעות.</p> : <p className="text-sm text-slate-600">{pending.length ? `יש ${pending.length} פריטים הדורשים אישור לפני אישור כתב הכמויות.` : "בדקו את הכמויות ואשרו את כתב הכמויות."}</p>}
