@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase/client";
 import { loadPriceList } from "@/lib/catalog-api";
 import type { PriceListItem } from "@/lib/catalog";
@@ -7,15 +7,22 @@ import type { PriceListItem } from "@/lib/catalog";
 let cache: PriceListItem[] | null = null;
 
 /** Real price list from Supabase. `items` is null in demo mode (no Supabase) or while loading; `error` is set if the query failed. */
-export function usePriceList(enabled: boolean): { items: PriceListItem[] | null; loading: boolean; error: string } {
+export function usePriceList(enabled: boolean) {
   const [items, setItems] = useState<PriceListItem[] | null>(cache);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => { setError(""); setAttempt((n) => n + 1); }, []);
   useEffect(() => {
+    if (!enabled) return;
     const sb = getSupabase();
-    if (!enabled || !sb || cache) return;
     let live = true;
-    loadPriceList(sb).then((r) => { cache = r; if (live) setItems(r); }).catch((e: Error) => { if (live) setError(e.message); });
+    const request = cache ? Promise.resolve(cache) : sb ? loadPriceList(sb) : Promise.reject(new Error("החיבור למחירון אינו מוגדר"));
+    request.then((rows) => {
+      if (!rows.length) throw new Error("המחירון ריק");
+      cache = rows;
+      if (live) setItems(rows);
+    }).catch((e: Error) => { if (live) setError(e.message); });
     return () => { live = false; };
-  }, [enabled]);
-  return { items: enabled ? items : null, loading: enabled && !items && !error, error };
+  }, [enabled, attempt]);
+  return { items: enabled ? items : null, loading: enabled && !items && !error, error, retry };
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { syncProperties } from "@/lib/repository/cloud";
 import { createDemoProperty } from "@/lib/demo-data";
+import { projectsWithoutDemoQuotes } from "@/lib/project-finance";
 
 /** Records every table operation; every call succeeds. */
 function fakeClient() {
@@ -54,7 +55,7 @@ function fakeClient2() {
   const mk = (t: string, op: string) => {
     calls.push(`${op}:${t}`);
     const r: Record<string, unknown> = { error: null, data: { id: "boq-1" } };
-    r.eq = () => ({ error: null, is: () => ({ error: null }) });
+    r.eq = () => ({ error: null, is: () => ({ not: () => ({ error: null }) }) });
     r.select = () => ({ single: () => ({ error: null, data: { id: "boq-1" } }) });
     return r;
   };
@@ -64,12 +65,13 @@ function fakeClient2() {
 
 describe("project sync", () => {
   const proj = createDemoProject(createDemoProperty());
-  it("new project: writes project, immutable snapshot, BOQ, quotes, forecast", async () => {
+  it("new project: writes project, immutable snapshot, BOQ and external quotes only", async () => {
     const { sb, calls } = fakeClient2();
-    await syncProjects(sb, "u1", [], [proj]);
+    const external = { ...proj.quotes[0], source: "external" as const };
+    await syncProjects(sb, "u1", [], [{ ...proj, quotes: [...proj.quotes, external] }]);
     expect(calls[0]).toBe("upsert:renovation_projects");
     expect(calls).toContain("insert:project_measurement_snapshots");
-    expect(calls.filter((c) => c === "insert:quote_items")).toHaveLength(3);
+    expect(calls.filter((c) => c === "insert:quote_items")).toHaveLength(1);
     expect(calls).toContain("insert:budget_forecasts");
   });
   it("edited project never rewrites the snapshot; photos alone cause no write", async () => {
@@ -106,4 +108,24 @@ describe("photo upload to private storage", () => {
     expect(uploads[0].path.startsWith(`user-1/${p.id}/`)).toBe(true);
     expect(calls).toContain("insert:project_photos");
   });
+});
+
+it("updates a milestone without rewriting other project records", async () => {
+  const { sb, calls } = fakeClient2();
+  const project = createDemoProject(createDemoProperty());
+  const [first, ...rest] = project.milestones;
+  await syncProjects(sb, "u1", [project], [{ ...project, milestones: [{ ...first, title: "כותרת מעודכנת" }, ...rest] }]);
+  expect(calls).toEqual(["upsert:milestones"]);
+});
+
+it("filters demo offers and their selection from the connected view without mutating storage", () => {
+  const project = createDemoProject(createDemoProperty());
+  const demo = project.quotes[0];
+  const external = { ...demo, id: "external", source: "external" as const };
+  const stored = { ...project, selectedQuoteId: demo.id, quotes: [demo, external] };
+  const [visible] = projectsWithoutDemoQuotes([stored]);
+  expect(visible.quotes).toEqual([external]);
+  expect(visible.selectedQuoteId).toBeNull();
+  expect(stored.quotes).toEqual([demo, external]);
+  expect(stored.selectedQuoteId).toBe(demo.id);
 });

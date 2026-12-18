@@ -2,12 +2,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { DemoRepository, emptyState } from "@/lib/repository/demo";
 import { loadProjects, loadProperties, syncProjects, syncProperties } from "@/lib/repository/cloud";
+import { projectsWithoutDemoQuotes } from "@/lib/project-finance";
 import { getSupabase } from "@/lib/supabase/client";
 import type { AppState, DataRepository } from "@/lib/repository/types";
 
 export type Mode = "demo" | "cloud";
 export type Role = "owner" | "contractor" | "admin";
-type Store = { ready: boolean; mode: Mode; userId: string | null; role: Role | null; syncError: string | null; state: AppState; run: <T>(fn: (r: DataRepository) => T) => T; reset: () => void };
+const ROLE_LABEL: Record<Role, string> = { owner: "בעל נכס", contractor: "קבלן", admin: "מנהל מערכת" };
+type Profile = { name: string | null; roleLabel: string };
+type Store = { profile: Profile | null; ready: boolean; mode: Mode; userId: string | null; role: Role | null; syncError: string | null; state: AppState; run: <T>(fn: (r: DataRepository) => T) => T; reset: () => void };
 const Ctx = createContext<Store | null>(null);
 const EMPTY: AppState = { properties: [], projects: [], wizard: null, version: 1 };
 
@@ -30,6 +33,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [mode, setMode] = useState<Mode>("demo");
   const [syncError, setSyncError] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [role, setRole] = useState<Role | null>(null);
 
   useEffect(() => {
@@ -40,7 +44,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       user.current = userId;
       setUserId(userId);
       setRole(null);
-      if (userId && sb) { sb.from("profiles").select("role").eq("id", userId).maybeSingle().then(({ data }) => { if (!cancelled && data?.role) setRole(data.role as Role); }); }
+      setProfile(null);
+      if (userId && sb) {
+        void sb.from("profiles").select("role,full_name").eq("id", userId).maybeSingle().then(({ data }) => {
+          if (cancelled || user.current !== userId || !data?.role) return;
+          const role = data.role as Role;
+          setRole(role);
+          setProfile({ name: data.full_name, roleLabel: ROLE_LABEL[role] });
+        });
+      }
       if (!userId || !sb) {
         repo.current = new DemoRepository(storage);
         if (!cancelled) { setMode("demo"); setSyncError(null); setState(repo.current.getState()); setReady(true); }
@@ -107,7 +119,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return out;
   }, []);
   const reset = useCallback(() => { if (user.current) return; repo.current?.reset(); if (repo.current) setState(repo.current.getState()); }, []);
-  const value = useMemo(() => ({ ready, mode, userId, role, syncError, state, run, reset }), [ready, mode, userId, role, syncError, state, run, reset]);
+  const view = useMemo(() => mode === "cloud" ? { ...state, projects: projectsWithoutDemoQuotes(state.projects) } : state, [mode, state]);
+  const value = useMemo(() => ({ profile, ready, mode, userId, role, syncError, state: view, run, reset }), [profile, ready, mode, userId, role, syncError, view, run, reset]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

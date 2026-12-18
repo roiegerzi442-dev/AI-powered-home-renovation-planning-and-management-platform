@@ -1,3 +1,4 @@
+import type { PriceListItem } from "../catalog";
 import type { Assumptions, ChangeOrder, FinishLevel, PhotoAnalysis, Project, ProjectPhoto, Property, PropertyForm, Quote, Room, WorkCategory } from "../schemas";
 
 export type AppState = { properties: Property[]; projects: Project[]; wizard: WizardDraft | null; version: 1 };
@@ -7,7 +8,7 @@ export type WizardDraft = {
   finish: FinishLevel; budgetShekels: number; startDate: string; endDate: string; name: string; analysis?: PhotoAnalysis | null;
 };
 
-export type NewProjectInput = Omit<WizardDraft, "step" | "budgetShekels"> & { propertyId: string; budgetAgorot: number };
+export type NewProjectInput = Omit<WizardDraft, "step" | "budgetShekels"> & { propertyId: string; budgetAgorot: number; catalog?: readonly PriceListItem[] };
 export type RoomPatch = Partial<Pick<Room, "name" | "type" | "polygon" | "ceilingHeightM" | "openings" | "infrastructureNotes" | "lengthM" | "widthM" | "areaSqm" | "perimeterM">> & { verify?: boolean };
 
 /** UI depends on this interface only. DemoRepository (localStorage) now; SupabaseRepository in Phase 2. */

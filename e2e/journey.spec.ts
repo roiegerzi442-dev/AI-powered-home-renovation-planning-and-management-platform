@@ -111,3 +111,25 @@ test("theme toggle switches dark/light and remembers the choice", async ({ page 
   await page.getByRole("radio", { name: "מצב כהה" }).click();
   await expect(html).toHaveAttribute("data-theme", "dark");
 });
+
+test("project management retains edited milestones and an approved invoice after reload", async ({ page }) => {
+  await page.goto("/projects/proj-demo-bathroom/quotes");
+  await page.getByTestId("select-quote-a").click();
+  await page.goto("/projects/proj-demo-bathroom/manage");
+  await page.getByLabel("שם אבן דרך").fill("בדיקת מסירה");
+  await page.getByLabel("תאריך יעד").fill("2027-02-21");
+  await page.getByRole("button", { name: "הוספת אבן דרך" }).click();
+  await page.getByRole("listitem").filter({ hasText: "בדיקת מסירה" }).getByRole("button", { name: "עריכה" }).click();
+  await page.getByLabel("שם אבן דרך").fill("מסירה סופית");
+  await page.getByRole("button", { name: "שמירת אבן דרך" }).click();
+  await page.getByLabel("תיאור", { exact: true }).last().fill("בדיקת חיוב");
+  await page.getByLabel("סכום ₪", { exact: true }).last().fill("250");
+  await page.getByRole("button", { name: "הוספת שורה" }).click();
+  await page.getByRole("button", { name: "אישור ושמירת חשבונית" }).click();
+  await expect(page.getByRole("button", { name: "החשבונית נשמרה" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("מסירה סופית")).toBeVisible();
+  await expect(page.getByText("חשבוניות שנשמרו")).toBeVisible();
+  await page.locator("summary").filter({ hasText: "250" }).click();
+  await expect(page.getByText(/בדיקת חיוב/)).toBeVisible();
+});

@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Badge, Card, Input, Notice, PageHeader, Select, TableWrap, Td, Th } from "@/components/ui";
+import { Badge, Button, Card, Input, Notice, PageHeader, Select, TableWrap, Td, Th } from "@/components/ui";
 import { FINISH_MULT, PRICE_BOOK, PRICE_DISCLAIMER, REGIONS } from "@/lib/prices";
 import { FINISH_LABEL, FINISH_LEVELS, type FinishLevel } from "@/lib/schemas";
 import { formatILS, ils } from "@/lib/money";
@@ -11,13 +11,14 @@ import { PRICE_STATUS_LABEL, REAL_PRICES_DISCLAIMER, VAT_LABEL } from "@/lib/cat
 export default function MarketPrices() {
   const { mode } = useStore();
   const real = usePriceList(mode === "cloud");
-  if (mode === "cloud" && real.items) return <RealPrices items={real.items} />;
-  return (
-    <>
-      {mode === "cloud" && (real.loading ? <p className="mb-3 text-sm text-slate-500">טוען מחירון…</p> : real.error && <Notice tone="danger" title="לא ניתן לטעון את המחירון האמיתי" className="mb-4">{real.error}. מוצגים נתוני דמו. ייתכן שהמיגרציות 0007–0009 טרם הורצו ב-Supabase.</Notice>)}
-      <DemoPrices />
-    </>
-  );
+  if (mode === "demo") return <DemoPrices />;
+  if (real.items) return <RealPrices items={real.items} />;
+  return <>
+    <PageHeader title="מאגר מחירים" />
+    {real.error ? <Notice tone="danger" title="לא ניתן לטעון את המחירון הארצי">
+      <p>{real.error}</p><Button className="mt-2" variant="secondary" onClick={real.retry}>ניסיון חוזר</Button>
+    </Notice> : <p role="status">טוען מחירון…</p>}
+  </>;
 }
 
 function RealPrices({ items }: { items: import("@/lib/catalog").PriceListItem[] }) {

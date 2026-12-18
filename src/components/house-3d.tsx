@@ -233,7 +233,7 @@ export function House3D({ rooms, plan, selectedIds, onSelect, showcase = false, 
   useEffect(() => { api.current?.setFurniture(furniture); }, [furniture, rooms, plan, showcase]);
   useEffect(() => { api.current?.focus(selectedIds[0] ?? null); }, [selectedIds, rooms, plan]);
 
-  if (showcase) return <div ref={mount} className={cn("h-full min-h-[320px] w-full overflow-hidden", className)} role="img" aria-label="הדמיית תלת־ממד של הבית (הדגמה)" />;
+  if (showcase) return <div ref={mount} className={cn("h-full min-h-[320px] w-full overflow-hidden", className)} role="img" aria-label="הדמיה תלת־ממדית לפי החדרים" />;
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
@@ -249,7 +249,7 @@ export function House3D({ rooms, plan, selectedIds, onSelect, showcase = false, 
         </label>
       </div>
       <div ref={mount} className={cn("h-[440px] w-full overflow-hidden rounded-xl border border-slate-200", className)} role="img" aria-label="תצוגת תלת־ממד של הדירה" />
-      <p className="mt-2 text-xs text-slate-500">הדגמה: המודל מופק אוטומטית מהחדרים השמורים (מועמדים עד לאימות) ואינו מדידה. הדלתות, החלונות והריהוט הם הדגמה בלבד: הדלתות מוצבות בין חדרים סמוכים, החלונות בקירות חיצוניים והריהוט לפי סוג החדר, ולא זוהו מהתוכנית. גרירה לסיבוב, גלגלת לזום, לחיצה על רצפה לבחירת חדר ואז &quot;כניסה לחדר&quot; (גרירה להסתכלות סביב). בשעות הערב נדלקים אורות. השמש והאור הם הדמיה בלבד.</p>
+      <p className="mt-2 text-xs text-slate-500">המודל מופק אוטומטית מהחדרים השמורים (מועמדים עד לאימות) ואינו מדידה. הדלתות, החלונות והריהוט הם הדגמה בלבד: הדלתות מוצבות בין חדרים סמוכים, החלונות בקירות חיצוניים והריהוט לפי סוג החדר, ולא זוהו מהתוכנית. גרירה לסיבוב, גלגלת לזום, לחיצה על רצפה לבחירת חדר ואז &quot;כניסה לחדר&quot; (גרירה להסתכלות סביב). בשעות הערב נדלקים אורות. השמש והאור הם הדמיה בלבד.</p>
     </div>
   );
 }
