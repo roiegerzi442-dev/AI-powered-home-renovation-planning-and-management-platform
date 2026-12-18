@@ -50,7 +50,7 @@ export default function BoqPage({ params }: { params: Promise<{ id: string }> })
 
   return (
     <div className="space-y-4">
-      <Notice tone="warning" title="אומדן ראשוני להמחשה">{PRICE_DISCLAIMER} כמויות פאושליות (אינסטלציה, חשמל, מטבח) הן הערכה בלבד ודורשות אישורכם.</Notice>
+      <Notice tone="warning" title="אומדן ראשוני להמחשה">{realItems ? "מקור המחיר מצוין בפריטי המחירון הארצי. פריטים מהמחירון המובנה הם הערכות דמו. " : PRICE_DISCLAIMER} כמויות פאושליות (אינסטלציה, חשמל, מטבח) הן הערכה בלבד ודורשות אישורכם.</Notice>
       <Card>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">כתב כמויות ראשוני</h2>
           <div className="no-print flex flex-wrap gap-2"><Button variant="secondary" onClick={() => window.print()}><Printer className="h-4 w-4" aria-hidden /> הדפסה / שמירה כ-PDF</Button>

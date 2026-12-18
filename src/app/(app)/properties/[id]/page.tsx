@@ -117,7 +117,7 @@ export default function PropertyPage({ params }: { params: Promise<{ id: string 
             <Card>
               {property.plan.imageDataUrl ? <img src={property.plan.imageDataUrl} alt="התכנית המקורית שהועלתה" className="w-full rounded-xl" /> :
                 property.plan.source === "demo" ? <Notice tone="info" title="תכנית סכמטית (דמו)">הנכס לדוגמה משתמש בתכנית סכמטית שנוצרה במערכת — אין קובץ מקורי. העלו תכנית משלכם בנכס חדש.</Notice> :
-                property.plan.fileName ? <Notice tone="info">הקובץ <b>{property.plan.fileName}</b> נשמר. תצוגה מקדימה של PDF אינה נתמכת בהדגמה.</Notice> : <EmptyState title="לא הועלתה תכנית" />}
+                property.plan.fileName ? <Notice tone="info">הקובץ <b>{property.plan.fileName}</b> נשמר. תצוגה מקדימה של PDF אינה זמינה כרגע.</Notice> : <EmptyState title="לא הועלתה תכנית" />}
             </Card>
           )}
           <Card>

@@ -40,7 +40,7 @@ export default function Dashboard() {
       <Card className="relative overflow-hidden p-0 lg:col-span-8">
         <div className="absolute inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-2 p-4">
           <div><h2 className="text-lg font-extrabold text-ink">{home.name}</h2><p className="text-xs text-slate-500">{home.totalAreaSqm} מ״ר · {home.rooms.length} חללים</p></div>
-          <Badge tone="warning">הדמיה · הדגמה</Badge>
+          <Badge tone="neutral">הדמיה תלת־ממדית</Badge>
         </div>
         <div className="h-[420px] sm:h-[480px]">{home.rooms.length ? <House3D rooms={home.rooms} plan={home.plan} selectedIds={[]} onSelect={() => undefined} showcase /> : <div className="grid h-full place-items-center p-6 text-center text-sm text-slate-500">הוסיפו חדרים לנכס כדי לראות את ההדמיה שלו.</div>}</div>
         <div className="flex flex-wrap gap-2 border-t border-slate-200 p-3">
@@ -49,9 +49,9 @@ export default function Dashboard() {
         <p className="px-4 pb-3 text-[11px] text-slate-400">ההדמיה מופקת אוטומטית מהחדרים השמורים (מועמדים עד לאימות) ואינה מדידה. סיבוב אוטומטי; לתצוגה אינטראקטיבית מלאה היכנסו לנכס.</p>
       </Card>
       <div className="grid gap-4 lg:col-span-4">
-        <Card className="animate-rise"><div className="flex items-center gap-2 text-xs font-medium text-slate-500"><Wallet className="h-4 w-4 text-brand" aria-hidden />תחזית עלות שיפוץ</div>
+        <Card className="animate-rise"><div className="flex items-center gap-2 text-xs font-medium text-slate-500"><Wallet className="h-4 w-4 text-brand" aria-hidden />{withForecast.length ? "תחזית עלות שיפוץ" : "תקציב שיפוצים"}</div>
           <p className="mt-1 text-3xl font-extrabold text-ink"><span className="num">{formatILS(forecast)}</span></p>
-          <p className="mt-1 text-xs text-slate-500">תקציב {formatILS(budget)} · {forecast > budget ? "חריגה צפויה" : "בתוך התקציב"} · מחירים להמחשה</p>
+          <p className="mt-1 text-xs text-slate-500">{withForecast.length ? `תקציב ${formatILS(budget)} · ${forecast > budget ? "חריגה צפויה" : "בתוך התקציב"}` : "תחזית תוצג לאחר בחירת הצעה"}</p>
           <LinkButton href="/projects" variant="secondary" size="sm" className="mt-3">פירוט עלויות <ArrowLeft className="h-4 w-4" aria-hidden /></LinkButton></Card>
         <Card className="animate-rise"><CardTitle>התקדמות השיפוץ</CardTitle>
           <div className="flex items-center gap-4"><Ring pct={pct} label="התקדמות אבני דרך" /><p className="text-sm text-slate-600">{allMs.length ? `${allMs.filter((m) => m.done).length} מתוך ${allMs.length} אבני דרך הושלמו` : "עדיין לא הוגדרו אבני דרך."}</p></div></Card>
@@ -68,11 +68,11 @@ export default function Dashboard() {
         <Stat label="הנכסים שלי" value={state.properties.length} sub={`${state.properties.reduce((s, p) => s + p.rooms.length, 0)} חללים`} />
         <Stat label="פרויקטים פעילים" value={active.length} sub={`${pendingQuotes.length} ממתינים לבחירת הצעה`} />
         <Stat label="סך תקציב שיפוצים" value={formatILS(budget)} sub={`שולם בפועל ${formatILS(paid)}`} />
-        <Stat label="תחזית עלות סופית" value={formatILS(forecast)} tone={forecast > budget ? "danger" : "success"} sub={withForecast.length < rows.length ? "כולל פרויקטים ללא הצעה שנבחרה (לפי תקציב)" : "תרחיש צפוי"} />
+        <Stat label="תחזית עלות סופית" value={withForecast.length ? formatILS(forecast) : "—"} tone={withForecast.length ? (forecast > budget ? "danger" : "success") : undefined} sub={!withForecast.length ? "ממתינה לבחירת הצעה" : withForecast.length < rows.length ? "כולל תקציב לפרויקטים ללא הצעה נבחרת" : "תרחיש צפוי"} />
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2"><CardTitle>תקציב מול תחזית לפי פרויקט</CardTitle>
-          {rows.length ? <BudgetChart data={rows.map((r) => ({ name: r.p.name.slice(0, 18), budget: r.p.budgetAgorot / 100, forecast: (r.f ? r.f.forecastFinal : r.p.budgetAgorot) / 100 }))} /> : <EmptyState title="אין פרויקטים" />}</Card>
+          {rows.length ? <BudgetChart data={rows.map((r) => ({ name: r.p.name.slice(0, 18), budget: r.p.budgetAgorot / 100, forecast: r.f ? r.f.forecastFinal / 100 : null }))} /> : <EmptyState title="אין פרויקטים" />}</Card>
         <Card><CardTitle><AlertTriangle className="me-1 inline h-4 w-4 text-warning" aria-hidden />התראות תקציב</CardTitle>
           {alerts.length ? <ul className="space-y-2 text-sm">{alerts.map((r) => <li key={r.p.id} className="rounded-lg bg-danger-50 p-2"><b>{r.p.name}</b><br />{r.f!.status === "over" ? `חריגה צפויה של ${formatILS(r.f!.overrun)}` : "קרוב לתקרת התקציב"} <span className="text-xs text-slate-500">({r.q?.contractorName})</span></li>)}</ul> : <p className="text-sm text-slate-500">{withForecast.length ? "אין חריגות צפויות." : "בחרו הצעה כדי לקבל תחזית והתראות."}</p>}</Card>
         <Card><CardTitle><CalendarClock className="me-1 inline h-4 w-4 text-brand" aria-hidden />אבני דרך קרובות</CardTitle>{milestones.length ? <ul className="space-y-2 text-sm">{milestones.map((m) => <li key={m.id} className="flex justify-between"><span>{m.title}<br /><span className="text-xs text-slate-500">{m.project}</span></span><Badge>{m.dueDate}</Badge></li>)}</ul> : <p className="text-sm text-slate-500">אין אבני דרך קרובות.</p>}</Card>

@@ -1,3 +1,4 @@
+import { priceGeneratedBoq } from "../catalog";
 import { generateBoq } from "../boq";
 import { createDemoProject, createDemoProperty, snapshotRoom } from "../demo-data";
 import { metricsFromPolygon, round, validatePolygon } from "../geometry";
@@ -126,10 +127,11 @@ export class DemoRepository implements DataRepository {
     if (!input.scope.length) throw new Error("יש לבחור לפחות סוג עבודה אחד");
     const at = new Date().toISOString();
     const snapshot = rooms.map((r) => snapshotRoom(r, at));
+    const generated = generateBoq(snapshot, input.scope, input.finish, uid("b"));
     const p: Project = {
       id: uid("proj"), name: input.name || `שיפוץ ${rooms.map((r) => r.name).join(", ")}`, propertyId: prop.id, propertyName: prop.name, roomIds: rooms.map((r) => r.id), snapshot,
       scope: input.scope, notes: input.notes, finish: input.finish, budgetAgorot: input.budgetAgorot, startDate: input.startDate, endDate: input.endDate,
-      photos: input.photos, photoAnalysis: input.analysis ?? null, boq: generateBoq(snapshot, input.scope, input.finish, uid("b")), boqConfirmed: false, quotes: [], selectedQuoteId: null,
+      photos: input.photos, photoAnalysis: input.analysis ?? null, boq: input.catalog ? priceGeneratedBoq(generated, input.catalog) : generated, boqConfirmed: false, quotes: [], selectedQuoteId: null,
       assumptions: { contingencyPct: 0.05, priceDriftPct: 0, allowanceFactor: 1, unclearFactor: 0.5 }, changeOrders: [], payments: [], milestones: [], status: "planning", createdAt: at,
     };
     this.commit({ ...this.state, projects: [...this.state.projects, p], wizard: null });

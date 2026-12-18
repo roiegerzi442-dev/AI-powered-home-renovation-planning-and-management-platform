@@ -7,8 +7,8 @@ import { LandingHouse } from "@/components/landing-house";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const FAQ = [
-  ["האם המחירים באתר אמיתיים?", "לא. במצב ההדגמה כל המחירים הם הערכות להמחשה בלבד ואינם מחירי שוק מאומתים. מאגר מחירים מאומת ייבנה בעתיד."],
-  ["האם הבינה המלאכותית באמת מנתחת את התמונות?", "במצב ההדגמה התוצאות מדומות ומסומנות ככאלה. ניתוח חי יתווסף בשלב מאוחר יותר, ותמיד יוצג כמועמד שדורש אישור שלכם."],
+  ["האם המחירים באתר אמיתיים?", "בחשבון מחובר זמין מחירון עבודות ארצי, המבוסס על הערכות ומחירונים פומביים ללא אימות עצמאי. במצב הדגמה מוצגים מחירים לדוגמה."],
+  ["האם הבינה המלאכותית באמת מנתחת את התמונות?", "ניתוח תמונות חדרים מדומה. זיהוי חדרים בתכניות PNG או JPG משתמש בראייה ממוחשבת ומציע חדרים לבדיקה ולאישור."],
   ["מה קורה למידות החדרים?", "מידות שחולצו או נערכו נחשבות מועמדות עד שתאשרו אותן. בכל פרויקט נשמר צילום מצב של המידות כך ששינויים עתידיים לא ישנו חישובים קיימים."],
   ["האם הכתובת והתכנית שלי נחשפות לקבלנים?", "לא. לפני שליחת בקשה תראו בדיוק מה ישותף. כתובת מדויקת ותכנית מלאה לא משותפות ללא אישורכם."],
   ["האם יש תשלום באתר?", "גביית תשלום חי אינה חלק מגרסת ה-MVP. התמחור המוצג הוא הנחת עבודה שטרם אומתה."],
@@ -66,7 +66,7 @@ export default function Landing() {
 
       <footer className="bg-navy py-10 text-white/70"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 text-sm"><div><p className="font-bold text-white">RenovAI — משפצים חכם. משלמים נכון.</p><p className="mt-1 text-xs">פרויקט לימודי/MVP. אין לראות באומדנים ייעוץ מקצועי או הצעת מחיר מחייבת.</p></div>
         <div className="max-w-md text-xs"><p className="mb-1 flex items-center gap-1 font-bold text-white"><ShieldCheck className="h-4 w-4" aria-hidden />פרטיות</p>תכניות, כתובות, תמונות וחשבוניות הם מידע רגיש. בגרסה זו הכול נשמר בדפדפן שלכם בלבד. בשלב הבא: אחסון פרטי, הרשאות ברמת מסד נתונים ושיתוף רק בהסכמה מפורשת.</div>
-        <div className="flex items-center gap-1 text-xs"><ReceiptText className="h-4 w-4" aria-hidden /> מצב הדגמה</div></div></footer>
+        <div className="flex items-center gap-1 text-xs"><ReceiptText className="h-4 w-4" aria-hidden /> תכנון וניהול שיפוצים</div></div></footer>
     </div>
   );
 }

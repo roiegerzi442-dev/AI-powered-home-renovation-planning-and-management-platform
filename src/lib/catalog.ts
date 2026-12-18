@@ -68,3 +68,40 @@ export const PROFESSIONALS_DISCLAIMER = "הרשימה אינה המלצה ואי
 export const phoneHref = (p: string): string => { const d = p.replace(/[^\d+]/g, ""); return /^\+?\d{7,13}$/.test(d) ? `tel:${d}` : ""; };
 /** Escape for PostgREST `or(...)`/ilike filters. */
 export const safeSearch = (s: string): string => s.replace(/[%_,()*\\]/g, " ").replace(/\s+/g, " ").trim();
+
+// Match the catalog's scope and unit before using it with an automatically calculated quantity.
+const AUTOMATIC_PRICE: Record<string, { id: string; unit: string }> = {
+  waste_removal: { id: "RBM-032", unit: "לפינוי" },
+  wall_tiling: { id: "RBM-061", unit: "למ״ר" },
+  plaster: { id: "RBM-043", unit: "למ״ר" },
+  drywall: { id: "RBM-053", unit: "למ״ר" },
+  vanity: { id: "RBM-114", unit: "ליחידה" },
+  kitchen: { id: "RBM-102", unit: "למטבח" },
+};
+
+export function automaticCatalogPrice(key: string, items: readonly PriceListItem[]) {
+  const match = AUTOMATIC_PRICE[key];
+  const item = match && items.find((p) => p.id === match.id && p.unit === match.unit);
+  if (!item || (item.vat !== "included" && item.vat !== "excluded")) return null;
+  const range = exVatRange(item);
+  return range ? { item, range } : null;
+}
+
+export function priceGeneratedBoq(items: BoqItem[], catalog: readonly PriceListItem[]): BoqItem[] {
+  return items.map((line) => {
+    const match = automaticCatalogPrice(line.key, catalog);
+    if (!match) return { ...line, notes: `תמחור להמחשה ממחירון הדמו: אין התאמה מתומחרת לפי ההיקף והיחידה במחירון הארצי. ${line.notes}`.trim() };
+    const { item, range } = match;
+    return {
+      ...line,
+      description: item.name,
+      unit: item.unit,
+      laborUnit: [range.min, range.max],
+      materialUnit: null,
+      materialQuantity: null,
+      wastePct: 0,
+      verification: "needs_confirmation",
+      notes: `מחירון ארצי (${item.id}), טווח ללא מע״מ וללא פיצול עבודה/חומרים. ${item.notes} יש לאשר התאמה להיקף העבודה.`.trim(),
+    };
+  });
+}

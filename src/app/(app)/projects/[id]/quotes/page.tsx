@@ -20,7 +20,7 @@ const VAT_LABEL = { included: 'כולל מע"מ', excluded: 'לא כולל מע"
 
 export default function QuotesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { state, run, mode, userId } = useStore();
+  const { run, mode } = useStore();
   const [request, setRequest] = useState<{ id: string; status: string } | null>(null);
   const [pubMsg, setPubMsg] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const { project, property } = useProject(id);
@@ -35,7 +35,6 @@ export default function QuotesPage({ params }: { params: Promise<{ id: string }>
   useEffect(() => { const sb = getSupabase(); if (mode === "cloud" && sb) getProjectRequest(sb, id).then(setRequest).catch(() => undefined); }, [mode, id]);
   const cmp = useMemo(() => (project && project.quotes.length ? compareQuotes(project.quotes, project.boq, { unclearFactor: project.assumptions.unclearFactor }) : null), [project]);
   if (!project || !property) return null;
-  void state;
   const share = buildQuoteRequestShare(project, property, { approvedPhotoIds: approved, shareFloorPlan: shareFloor });
   const currentPhotos = project.photos.filter((p) => p.kind === "current");
 
@@ -52,7 +51,7 @@ export default function QuotesPage({ params }: { params: Promise<{ id: string }>
     <div className="space-y-6">
       <Card>
         <CardTitle>בקשת הצעות מחיר מקבלנים</CardTitle>
-        {!project.boqConfirmed && <Notice tone="warning" className="mb-3">יש לאשר את כתב הכמויות לפני שליחת בקשה לקבלנים. (בפרויקט הדוגמה ההצעות כבר טעונות להשוואה.)</Notice>}
+        {!project.boqConfirmed && <Notice tone="warning" className="mb-3">יש לאשר את כתב הכמויות לפני שליחת בקשה לקבלנים.{project.isDemoSample && " בפרויקט הדוגמה ההצעות כבר טעונות להשוואה."}</Notice>}
         <Button variant="secondary" onClick={() => setShowShare((v) => !v)}>{showShare ? "הסתרת תצוגה מקדימה" : "תצוגה מקדימה: מה ישותף עם קבלנים"}</Button>
         {showShare && (
           <div className="mt-4 space-y-3 rounded-xl bg-slate-50 p-4 text-sm" data-testid="share-preview">
@@ -60,7 +59,7 @@ export default function QuotesPage({ params }: { params: Promise<{ id: string }>
             <p><b>חדרים ומידות:</b> {share.rooms.map((r) => `${r.name} (${r.areaSqm} מ״ר, היקף ${r.perimeterM} מ׳, תקרה ${r.ceilingHeightM} מ׳)`).join(" · ")}</p>
             <p><b>היקף עבודה:</b> {project.boq.length} פריטי כתב כמויות · גימור: {project.finish}</p>
             <div><p className="font-bold">תמונות לשיתוף (רק מה שתאשרו):</p>{currentPhotos.length ? currentPhotos.map((p) => (<label key={p.id} className="me-4 inline-flex items-center gap-2"><input type="checkbox" className="accent-brand" checked={approved.includes(p.id)} onChange={() => setApproved(approved.includes(p.id) ? approved.filter((x) => x !== p.id) : [...approved, p.id])} />{p.label}</label>)) : <span className="text-slate-500">אין תמונות מצב קיים</span>}</div>
-            <label className="inline-flex items-center gap-2"><input type="checkbox" className="accent-brand" checked={shareFloor} onChange={() => setShareFloor(!shareFloor)} />שיתוף תכנית הקומה המלאה (ברירת מחדל: לא)</label>
+            {mode === "demo" && <label className="inline-flex items-center gap-2"><input type="checkbox" className="accent-brand" checked={shareFloor} onChange={() => setShareFloor(!shareFloor)} />שיתוף תכנית הקומה המלאה (ברירת מחדל: לא)</label>}
             <p className="text-xs text-slate-500">אינו משותף: כתובת מדויקת, תכנית מלאה (ללא הסכמה), תמונות של חדרים לא קשורים, פרטים אישיים.</p>
             {mode === "cloud" ? (<>
               {pubMsg && <Notice tone={pubMsg.tone}>{pubMsg.text}</Notice>}

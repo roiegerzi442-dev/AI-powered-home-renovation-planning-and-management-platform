@@ -29,7 +29,7 @@ export function ScenarioChart({ data, budget }: { data: { name: string; value: n
   );
 }
 
-export function BudgetChart({ data }: { data: { name: string; budget: number; forecast: number }[] }) {
+export function BudgetChart({ data }: { data: { name: string; budget: number; forecast: number | null }[] }) {
   return (
     <div className="h-64 w-full" dir="ltr" role="img" aria-label="גרף תקציב מול תחזית לפי פרויקט">
       <ResponsiveContainer><BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke={GRID} /><XAxis dataKey="name" tick={TICK} /><YAxis tickFormatter={axis} tick={TICK} /><Tooltip formatter={fmt} {...TIP} /><Legend wrapperStyle={{ color: v("slate-600"), fontSize: 12 }} />

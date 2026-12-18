@@ -7,6 +7,8 @@ import { useStore } from "@/components/store";
 import { FloorPlan } from "@/components/floor-plan";
 import { Badge, Button, Card, EmptyState, Field, Input, Notice, PageHeader, Spinner, TableWrap, Td, Textarea, Th } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { priceGeneratedBoq } from "@/lib/catalog";
+import { usePriceList } from "@/lib/hooks/use-price-list";
 import { boqTotals, generateBoq, moveItem } from "@/lib/boq";
 import { demoPhotoDataUrl, snapshotRoom } from "@/lib/demo-data";
 import { getAIProvider } from "@/lib/ai/provider";
@@ -20,8 +22,9 @@ const STEPS = ["נכס", "חדרים", "היקף עבודה", "תמונות", "�
 const emptyDraft = (): WizardDraft => ({ step: 0, propertyId: null, roomIds: [], scope: [], notes: "", photos: [], finish: "standard", budgetShekels: 35000, startDate: "", endDate: "", name: "", analysis: null });
 
 function Wizard() {
-  const { state, run } = useStore();
+  const { state, run, mode } = useStore();
   const router = useRouter();
+  const catalog = usePriceList(mode === "cloud");
   const qs = useSearchParams();
   const [d, setD] = useState<WizardDraft>(() => {
     const qp = qs.get("property"), qr = qs.get("room");
@@ -37,7 +40,11 @@ function Wizard() {
 
   const rooms = useMemo(() => property?.rooms.filter((r) => d.roomIds.includes(r.id)) ?? [], [property, d.roomIds]);
   const snapshots = useMemo(() => rooms.map((r) => snapshotRoom(r)), [rooms]);
-  const boqPreview = useMemo(() => (snapshots.length && d.scope.length ? generateBoq(snapshots, d.scope, d.finish, "preview") : []), [snapshots, d.scope, d.finish]);
+  const boqPreview = useMemo(() => {
+    if (!snapshots.length || !d.scope.length) return [];
+    const items = generateBoq(snapshots, d.scope, d.finish, "preview");
+    return catalog.items ? priceGeneratedBoq(items, catalog.items) : items;
+  }, [snapshots, d.scope, d.finish, catalog.items]);
   const totals = boqTotals(boqPreview);
   const budget = ils(d.budgetShekels || 0);
 
@@ -64,7 +71,8 @@ function Wizard() {
 
   function create() {
     try {
-      const p = run((r) => r.createProject({ propertyId: d.propertyId!, roomIds: d.roomIds, scope: d.scope, notes: d.notes, photos: d.photos, finish: d.finish, budgetAgorot: budget, startDate: d.startDate, endDate: d.endDate, name: d.name, analysis: d.analysis }));
+      if (mode === "cloud" && !catalog.items) throw new Error("יש לטעון את המחירון הארצי לפני יצירת הפרויקט");
+      const p = run((r) => r.createProject({ propertyId: d.propertyId!, roomIds: d.roomIds, scope: d.scope, notes: d.notes, photos: d.photos, finish: d.finish, budgetAgorot: budget, startDate: d.startDate, endDate: d.endDate, name: d.name, analysis: d.analysis, catalog: catalog.items ?? undefined }));
       router.push(`/projects/${p.id}/boq`);
     } catch (e) { setError((e as Error).message); }
   }
@@ -78,7 +86,7 @@ function Wizard() {
           <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" data-testid={`upload-${kind}`} onChange={(e) => { addFiles(e.target.files, kind); e.target.value = ""; }} /></label>
         <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-surface px-4 text-sm font-semibold hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand sm:hidden"><Camera className="h-4 w-4" aria-hidden />צילום
           <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { addFiles(e.target.files, kind); e.target.value = ""; }} /></label>
-        <Button variant="soft" onClick={() => addDemo(kind)} data-testid={`demo-photo-${kind}`}>טעינת תמונת דמו</Button>
+        {mode === "demo" && <Button variant="soft" onClick={() => addDemo(kind)} data-testid={`demo-photo-${kind}`}>טעינת תמונת דמו</Button>}
       </div>
       <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); addFiles(e.dataTransfer.files, kind); }} className="grid min-h-24 gap-3 rounded-xl border-2 border-dashed border-slate-200 p-3 sm:grid-cols-2">
         {list(kind).length === 0 && <p className="col-span-full self-center text-center text-sm text-slate-400">גררו לכאן תמונות</p>}
@@ -96,7 +104,10 @@ function Wizard() {
 
   return (
     <>
-      <PageHeader title="פרויקט שיפוץ חדש" subtitle="ההתקדמות נשמרת אוטומטית — אפשר להמשיך אחר כך." />
+      <PageHeader title="פרויקט שיפוץ חדש" subtitle="הטיוטה נשמרת בדפדפן — אפשר להמשיך אחר כך." />
+      {mode === "cloud" && !catalog.items && <Notice tone={catalog.error ? "danger" : "info"} className="mb-4">
+        {catalog.error ? <>{catalog.error} <Button variant="secondary" onClick={catalog.retry}>ניסיון חוזר</Button></> : "טוען מחירון ארצי…"}
+      </Notice>}
       <ol className="mb-6 flex gap-1 overflow-x-auto pb-2" aria-label="שלבי האשף">
         {STEPS.map((s, i) => (
           <li key={s} className="flex-1 min-w-[84px]"><button disabled={i > d.step && !canNext} onClick={() => i <= d.step && go(i)} aria-current={i === d.step ? "step" : undefined}
@@ -141,7 +152,7 @@ function Wizard() {
 
       {d.step === 4 && (
         <Card><h2 className="mb-1 text-lg font-bold">ניתוח תמונות</h2>
-          <Notice tone="warning" title="הדמיה בלבד" className="mb-4">במצב הדגמה אין ניתוח תמונה אמיתי. התוצאה מדומה ומסומנת ככזו. ניתוח חי יתווסף בשלב 3. המערכת אינה מאבחנת ליקויים נסתרים (איטום, צנרת, חשמל, קונסטרוקציה) מתמונות.</Notice>
+          <Notice tone="warning" title="הדמיה בלבד" className="mb-4">ניתוח תמונות החדר מדומה גם בחשבון מחובר. המערכת אינה מאבחנת ליקויים נסתרים (איטום, צנרת, חשמל, קונסטרוקציה) מתמונות.</Notice>
           <Button onClick={analyze} disabled={busy} data-testid="run-analysis"><Sparkles className="h-4 w-4" aria-hidden /> {busy ? "מנתח..." : "הרצת ניתוח (הדמיה)"}</Button>
           {d.analysis && <Analysis a={d.analysis} />}
           <p className="mt-3 text-xs text-slate-500">אפשר לדלג על השלב.</p></Card>)}
@@ -154,7 +165,7 @@ function Wizard() {
               <label key={f} className={cn("cursor-pointer rounded-xl border-2 p-3 text-center text-sm font-semibold", d.finish === f ? "border-brand bg-brand-50" : "border-slate-100")}><input type="radio" name="finish" className="sr-only" checked={d.finish === f} onChange={() => patch({ finish: f })} />{FINISH_LABEL[f]}</label>))}</div></fieldset>
             <div className="grid grid-cols-2 gap-3"><Field label="תאריך התחלה מועדף" htmlFor="sd"><Input id="sd" type="date" value={d.startDate} onChange={(e) => patch({ startDate: e.target.value })} /></Field><Field label="תאריך סיום רצוי" htmlFor="ed"><Input id="ed" type="date" value={d.endDate} onChange={(e) => patch({ endDate: e.target.value })} /></Field></div></Card>
           <Card><h3 className="mb-2 font-bold">אומדן ראשוני (להמחשה)</h3>
-            <p className="text-3xl font-extrabold">{formatILS(totals.minInclVat)} – {formatILS(totals.maxInclVat)}</p><p className="text-xs text-slate-500">כולל מע״מ · מחירי דמו להמחשה בלבד, אינם מחירי שוק מאומתים</p>
+            <p className="text-3xl font-extrabold">{formatILS(totals.minInclVat)} – {formatILS(totals.maxInclVat)}</p><p className="text-xs text-slate-500">כולל מע״מ · {catalog.items ? "מחירון ארצי לפריטים תואמים והערכות דמו ליתר הפריטים" : "מחירי דמו להמחשה בלבד"}</p>
             <p className={cn("mt-3 text-sm font-semibold", totals.midInclVat > budget ? "text-danger" : "text-success")}>{totals.midInclVat > budget ? `אמצע הטווח (${formatILS(totals.midInclVat)}) גבוה מהתקציב` : `אמצע הטווח (${formatILS(totals.midInclVat)}) בתוך התקציב`}</p></Card>
         </div>)}
 
@@ -171,7 +182,7 @@ function Wizard() {
             <div><dt className="text-slate-500">אומדן (כולל מע״מ, להמחשה)</dt><dd className="font-semibold">{formatILS(totals.minInclVat)} – {formatILS(totals.maxInclVat)}</dd></div>
           </dl>
           {rooms.some((r) => r.verification !== "verified") && <Notice tone="warning">חלק מהחדרים טרם אומתו — הכמויות יסומנו כבעלות ביטחון נמוך ויידרש אישורכם.</Notice>}
-          <Button size="lg" onClick={create} data-testid="create-project">אישור ויצירת כתב כמויות</Button></Card>)}
+          <Button size="lg" disabled={mode === "cloud" && !catalog.items} onClick={create} data-testid="create-project">אישור ויצירת כתב כמויות</Button></Card>)}
 
       {d.step > 0 && !property && <EmptyState title="לא נבחר נכס" action={<Button onClick={() => go(0)}>בחירת נכס</Button>} />}
 

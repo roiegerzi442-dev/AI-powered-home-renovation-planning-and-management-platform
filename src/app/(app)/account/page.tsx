@@ -33,7 +33,6 @@ export default function AccountPage() {
           <p><span className="text-slate-500">אימייל: </span><b dir="ltr">{info.email}</b></p>
           <p><span className="text-slate-500">שם: </span><b>{info.name ?? "—"}</b></p>
           <p><span className="text-slate-500">סוג חשבון: </span><b data-testid="account-role">{info.role ? ROLE[info.role] : "—"}</b></p>
-          <Notice tone="info">נכון לעכשיו הנכסים והפרויקטים עדיין נשמרים בדפדפן בלבד (הדגמה). חיבורם למסד הנתונים הוא הצעד הבא.</Notice>
           <Button variant="secondary" onClick={async () => { await sb!.auth.signOut(); router.push("/login"); }}>התנתקות</Button>
         </Card>)}
     </>
