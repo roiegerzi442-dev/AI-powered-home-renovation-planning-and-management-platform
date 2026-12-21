@@ -5,6 +5,7 @@ import { FINISH_MULT, PRICE_BOOK, PRICE_DISCLAIMER, REGIONS } from "@/lib/prices
 import { FINISH_LABEL, FINISH_LEVELS, type FinishLevel } from "@/lib/schemas";
 import { formatILS, ils } from "@/lib/money";
 import { useStore } from "@/components/store";
+import { TransactionStats } from "@/components/transaction-stats";
 import { usePriceList } from "@/lib/hooks/use-price-list";
 import { PRICE_STATUS_LABEL, REAL_PRICES_DISCLAIMER, VAT_LABEL } from "@/lib/catalog";
 
@@ -38,6 +39,7 @@ function RealPrices({ items }: { items: import("@/lib/catalog").PriceListItem[] 
           <Td className="text-xs">{VAT_LABEL[i.vat]}</Td><Td className="text-xs">{i.notes}{i.sourceUrl && <> · <a href={i.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">מקור</a></>}</Td>
           <Td><Badge tone={i.status === "missing" ? "danger" : "warning"}>{PRICE_STATUS_LABEL[i.status]}</Badge></Td></tr>)}</tbody></table></TableWrap>
       {!rows.length && <p className="p-6 text-center text-sm text-slate-500">לא נמצאו תוצאות</p>}
+      <TransactionStats />
     </>
   );
 }

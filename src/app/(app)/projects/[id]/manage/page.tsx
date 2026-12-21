@@ -7,6 +7,8 @@ import { Badge, Button, Card, CardTitle, Field, Input, Notice, Select, Stat, Tab
 import { formatILS, ils, sum } from "@/lib/money";
 import { invoiceTotal, reconcileInvoice, type InvoiceLine, type SavedInvoice } from "@/lib/invoice";
 import { matchInvoiceToQuote, parseInvoiceDocument, vendorMismatchWarning } from "@/lib/extract/invoice-parser";
+import { getPricingConsent, contributeObservations } from "@/lib/pricing-data";
+import { buildObservations } from "@/lib/observations";
 import { DocumentImport } from "@/components/document-import";
 import { saveProjectInvoice } from "@/lib/repository/cloud";
 import { getSupabase } from "@/lib/supabase/client";
@@ -16,7 +18,7 @@ const STATUS_LABEL = { within_contract: ["בתוך החוזה", "success"], exce
 
 export default function ManagePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { run, mode } = useStore();
+  const { run, mode, state, userId } = useStore();
   const { project } = useProject(id);
   const [coTitle, setCoTitle] = useState(""); const [coAmt, setCoAmt] = useState("");
   const [err, setErr] = useState<string | null>(null);
@@ -55,6 +57,13 @@ export default function ManagePage({ params }: { params: Promise<{ id: string }>
       if (mode === "cloud") {
         if (!sb) throw new Error("החיבור לענן אינו זמין");
         await saveProjectInvoice(sb, id, saved);
+        // Optional anonymised price sharing: only with explicit opt-in, best-effort, never blocks or fails the invoice save.
+        try {
+          if (userId && project && (await getPricingConsent(sb, userId))) {
+            const city = state.properties.find((x) => x.id === project.propertyId)?.city ?? "";
+            await contributeObservations(sb, saved.id, buildObservations({ lines, vatIncluded: inv.vatIncl, city, finish: project.finish, totalSqm: sum(project.snapshot.map((r) => r.areaSqm)), date: new Date() }));
+          }
+        } catch { /* sharing is optional */ }
       }
       run((r) => {
         const current = r.getState().projects.find((p) => p.id === id);

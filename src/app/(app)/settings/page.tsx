@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useStore } from "@/components/store";
+import { PricingConsentCard } from "@/components/pricing-consent";
 import { PropertyFormView } from "@/components/property-form";
 import { Button, Card, CardTitle, Field, Input, Notice, PageHeader, Select } from "@/components/ui";
 
@@ -22,6 +23,7 @@ export default function SettingsPage() {
           <Card><CardTitle>חשבון</CardTitle>{mode === "demo" && <Notice tone="info" title="מצב הדגמה">נתוני הדוגמה נשמרים בדפדפן. <Link className="underline" href="/login">להתחברות</Link></Notice>}
             <div className="mt-3 grid gap-3"><Field label="שם"><Input disabled value={mode === "demo" ? "משתמש הדגמה" : profile?.name ?? "—"} readOnly /></Field><Field label="סוג חשבון"><Input disabled value={mode === "demo" ? "בעל נכס" : profile?.roleLabel ?? "—"} readOnly /></Field></div></Card>
           {mode === "demo" && <Card><CardTitle>נתוני הדגמה</CardTitle><p className="mb-3 text-sm text-slate-600">איפוס מוחק את כל השינויים בדפדפן זה וטוען מחדש את נתוני הדוגמה.</p><Button variant="danger" onClick={() => { if (confirm("לאפס את כל נתוני ההדגמה?")) { reset(); setMsg("הנתונים אופסו"); } }}>איפוס נתוני הדגמה</Button></Card>}
+          <PricingConsentCard />
           <Card><CardTitle>פרטיות</CardTitle><p className="text-sm text-slate-600">{mode === "cloud" ? "תכניות ותמונות פרויקט נשמרות באחסון פרטי. בבקשת הצעות משתפים אזור כללי ותמונות שאישרתם במפורש. טיוטת השיפוץ נשמרת בדפדפן." : "נתוני הדוגמה נשמרים בדפדפן זה."}</p></Card></div>
       </div>
     </>
