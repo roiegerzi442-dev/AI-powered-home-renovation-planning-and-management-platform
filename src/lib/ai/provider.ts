@@ -3,6 +3,7 @@ import type { BoqItem, FinishLevel, PhotoAnalysis, Quote, QuoteItem, RoomSnapsho
 import { generateBoq } from "../boq";
 import { explainComparison } from "../quotes";
 import { computeForecast, type ForecastResult } from "../forecast";
+import { buildAnalysis, detectionResponseSchema, type FloorPlanAnalysis } from "./floorplan";
 
 /**
  * AI provider abstraction. Live Anthropic implementation (Phase 3) must run server-side only,
@@ -12,7 +13,8 @@ import { computeForecast, type ForecastResult } from "../forecast";
 export interface AIProvider {
   readonly id: string;
   readonly simulated: boolean;
-  analyzeFloorPlan(input: { fileName: string }): Promise<never>;
+  /** Detects room CANDIDATES from a plan image. widthM = user-calibrated real plan width (scale is never guessed). */
+  analyzeFloorPlan(input: { file: Blob; fileName: string; widthM: number }): Promise<FloorPlanAnalysis>;
   analyzeRoomPhotos(input: { snapshots: RoomSnapshot[]; photoCount: number }): Promise<PhotoAnalysis>;
   generateBillOfQuantities(input: { snapshots: RoomSnapshot[]; scope: WorkCategory[]; finish: FinishLevel }): Promise<BoqItem[]>;
   extractContractorQuote(input: { text: string; contractorName: string }): Promise<Quote>;
@@ -35,9 +37,10 @@ export function parseQuoteText(text: string): z.infer<typeof parsedQuoteSchema> 
 }
 
 export class DemoAIProvider implements AIProvider {
-  readonly id = "demo-ai";
+  readonly id: string = "demo-ai";
   readonly simulated = true;
-  async analyzeFloorPlan(): Promise<never> { throw new NotAvailableInDemo("ניתוח תכנית"); }
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  async analyzeFloorPlan(..._args: Parameters<AIProvider["analyzeFloorPlan"]>): Promise<FloorPlanAnalysis> { throw new NotAvailableInDemo("ניתוח תכנית"); }
   async analyzeRoomPhotos({ snapshots, photoCount }: { snapshots: RoomSnapshot[]; photoCount: number }): Promise<PhotoAnalysis> {
     const wet = snapshots.some((s) => s.type === "bathroom" || s.type === "toilet");
     return {
@@ -65,5 +68,20 @@ export class DemoAIProvider implements AIProvider {
     return lines;
   }
 }
-export const getAIProvider = (): AIProvider => new DemoAIProvider();
+
+/** Calls our server route (which proxies to the Python OpenCV service). Other AI features stay simulated. */
+export class HybridAIProvider extends DemoAIProvider {
+  override readonly id = "hybrid-floorplan-cv";
+  async analyzeFloorPlan({ file, fileName, widthM }: { file: Blob; fileName: string; widthM: number }): Promise<FloorPlanAnalysis> {
+    const fd = new FormData();
+    fd.append("file", file, fileName);
+    const res = await fetch("/api/floorplan/detect", { method: "POST", body: fd });
+    if (!res.ok) {
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(j.error ?? "זיהוי החדרים נכשל");
+    }
+    return buildAnalysis(detectionResponseSchema.parse(await res.json()), widthM);
+  }
+}
+export const getAIProvider = (): AIProvider => new HybridAIProvider();
 export { computeForecast };

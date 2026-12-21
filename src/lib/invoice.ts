@@ -3,6 +3,12 @@ import type { ChangeOrder, Quote } from "./schemas";
 
 export type InvoiceLine = { description: string; boqKey: string | null; amountAgorot: Agorot };
 export type Invoice = { id: string; contractor: string; lines: InvoiceLine[]; vatIncluded: boolean; confirmed: boolean };
+export type SavedInvoice = Omit<Invoice, "contractor"> & { createdAt: string };
+
+export function invoiceTotal(invoice: Pick<Invoice, "lines" | "vatIncluded">) {
+  return sum(invoice.lines.map((line) => invoice.vatIncluded ? line.amountAgorot : addVat(line.amountAgorot)));
+}
+
 export type LineStatus = "within_contract" | "exceeds_contract" | "not_in_contract" | "covered_by_change_order";
 export type ReconciledLine = InvoiceLine & { status: LineStatus; contractAmount: Agorot | null; variance: Agorot };
 

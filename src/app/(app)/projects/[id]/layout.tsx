@@ -16,9 +16,9 @@ export default function ProjectLayout({ children, params }: { children: React.Re
   return (
     <>
       <PageHeader title={project.name} subtitle={`${project.propertyName} · תקציב ${formatILS(project.budgetAgorot)}`} actions={project.isDemoSample ? <Badge tone="warning">פרויקט לדוגמה (הדגמה)</Badge> : undefined} />
-      <nav aria-label="מסכי פרויקט" className="no-print mb-6 flex gap-1 overflow-x-auto rounded-xl bg-white p-1 shadow-card">
+      <nav aria-label="מסכי פרויקט" className="no-print mb-6 flex gap-1 overflow-x-auto rounded-xl bg-surface p-1 shadow-card">
         {tabs.map(([href, label]) => { const full = `/projects/${id}${href}`; const on = path === full; return (
-          <Link key={href} href={full} aria-current={on ? "page" : undefined} className={cn("whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold", on ? "bg-brand text-white" : "text-slate-600 hover:bg-slate-50")}>{label}</Link>); })}
+          <Link key={href} href={full} aria-current={on ? "page" : undefined} className={cn("whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold", on ? "bg-brand text-on-brand" : "text-slate-600 hover:bg-slate-50")}>{label}</Link>); })}
       </nav>
       {children}
     </>

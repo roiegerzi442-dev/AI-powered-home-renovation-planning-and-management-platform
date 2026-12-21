@@ -1,3 +1,4 @@
+import type { SavedInvoice } from "../invoice";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Property, Room } from "../schemas";
 
@@ -100,7 +101,7 @@ const DEFAULT_ASSUMPTIONS: Assumptions = { contingencyPct: 0.05, priceDriftPct: 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export async function loadProjects(sb: SupabaseClient, properties: Property[]): Promise<Project[]> {
   const { data, error } = await sb.from("renovation_projects")
-    .select("*, project_measurement_snapshots(*), bills_of_quantities(*, boq_items(*)), quotes(*, quote_items(*), contractors(business_name, verified)), change_orders(*), payments(*), milestones(*), budget_forecasts(*), project_photos(*)").order("created_at");
+    .select("*, project_measurement_snapshots(*), bills_of_quantities(*, boq_items(*)), quotes(*, quote_items(*), contractors(business_name, verified)), change_orders(*), payments(*), milestones(*), invoices(*, invoice_items(*)), budget_forecasts(*), project_photos(*)").order("created_at");
   fail("טעינת פרויקטים", error);
   const photoPaths = (data ?? []).flatMap((p: any) => (p.project_photos ?? []).map((x: any) => x.storage_path as string));
   const urls = new Map<string, string>();
@@ -131,12 +132,17 @@ export async function loadProjects(sb: SupabaseClient, properties: Property[]): 
       changeOrders: (p.change_orders ?? []).map((c: any) => ({ id: c.id, title: c.title, amountAgorot: Number(c.amount_agorot), status: c.status, createdAt: c.created_at })),
       payments: (p.payments ?? []).map((x: any) => ({ id: x.id, label: x.label ?? "", amountAgorot: Number(x.amount_agorot), date: x.paid_on })),
       milestones: (p.milestones ?? []).map((m: any) => ({ id: m.id, title: m.title, dueDate: m.due_date ?? "", done: m.done })),
+      invoices: (p.invoices ?? []).map((inv: any): SavedInvoice => ({
+        id: inv.id, createdAt: inv.created_at, confirmed: inv.confirmed, vatIncluded: inv.vat_included,
+        lines: (inv.invoice_items ?? []).map((line: any) => ({ description: line.description, boqKey: line.boq_key, amountAgorot: Number(line.amount_agorot) })),
+      })),
       status: p.status, createdAt: p.created_at,
     };
   });
 }
 
-async function saveProject(sb: SupabaseClient, userId: string, p: Project, isNew: boolean) {
+async function saveProject(sb: SupabaseClient, userId: string, p: Project, previous?: Project) {
+  const isNew = !previous;
   fail("שמירת פרויקט", (await sb.from("renovation_projects").upsert({ id: p.id, property_id: p.propertyId, owner_id: userId, name: p.name, scope: p.scope, finish: p.finish, budget_agorot: p.budgetAgorot, start_date: p.startDate || null, end_date: p.endDate || null, status: p.status, notes: p.notes })).error);
   // Snapshots are immutable: written once, when the project is created.
   if (isNew && p.snapshot.length) fail("שמירת צילום מידות", (await sb.from("project_measurement_snapshots").insert(p.snapshot.map((s) => ({ project_id: p.id, room_id: s.roomId, snapshot: s })))).error);
@@ -164,11 +170,15 @@ async function saveProject(sb: SupabaseClient, userId: string, p: Project, isNew
     quantity_source: i.quantitySource, confidence: i.confidence, verification: i.verification, notes: i.notes, sort_order: n,
   })))).error);
 
-  // Contractor-submitted (marketplace) quotes belong to the contractor and are never rewritten by the owner.
-  fail("עדכון הצעות", (await sb.from("quotes").delete().eq("project_id", p.id).is("contractor_id", null)).error);
+  // Preserve contractor quotes and existing demo rows. This flow writes external quotes only.
+  fail("עדכון הצעות", (await sb.from("quotes").delete().eq("project_id", p.id).is("contractor_id", null).not("source_document_path", "is", null)).error);
   const ids = new Map<string, string>();
   for (const q of p.quotes) {
     if (q.source === "marketplace") { ids.set(q.id, q.id); continue; }
+    if (q.source === "marketplace_demo") {
+      if (isUuid(q.id)) ids.set(q.id, q.id);
+      continue;
+    }
     const id = isUuid(q.id) ? q.id : newId(); ids.set(q.id, id);
     fail("שמירת הצעה", (await sb.from("quotes").insert({ id, project_id: p.id, external_contractor_name: q.contractorName, status: p.selectedQuoteId === q.id ? "selected" : "submitted", vat: q.vat, warranty_months: q.warrantyMonths, duration_days: q.durationDays, payment_terms: q.paymentTerms, exclusions: q.exclusions, valid_until: q.validUntil, notes: q.notes, source_document_path: q.source === "external" ? q.sourceDocument ?? "pasted-text" : null })).error);
     if (q.items.length) fail("שמירת פריטי הצעה", (await sb.from("quote_items").insert(q.items.map((it) => ({ quote_id: id, boq_key: it.boqKey, description: it.description, total_agorot: it.totalAgorot, materials_agorot: it.materialsAgorot ?? null, labor_agorot: it.laborAgorot ?? null, spec: it.spec ?? null, unclear: it.unclear ?? false, note: it.note ?? null })))).error);
@@ -180,17 +190,37 @@ async function saveProject(sb: SupabaseClient, userId: string, p: Project, isNew
   if (p.changeOrders.length) fail("שמירת שינויים", (await sb.from("change_orders").insert(p.changeOrders.map((c) => ({ project_id: p.id, title: c.title, amount_agorot: c.amountAgorot, status: c.status })))).error);
   fail("עדכון תשלומים", (await sb.from("payments").delete().eq("project_id", p.id)).error);
   if (p.payments.length) fail("שמירת תשלומים", (await sb.from("payments").insert(p.payments.map((x) => ({ project_id: p.id, label: x.label, amount_agorot: x.amountAgorot, paid_on: x.date })))).error);
-  fail("עדכון אבני דרך", (await sb.from("milestones").delete().eq("project_id", p.id)).error);
-  if (p.milestones.length) fail("שמירת אבני דרך", (await sb.from("milestones").insert(p.milestones.map((m) => ({ project_id: p.id, title: m.title, due_date: m.dueDate || null, done: m.done })))).error);
 }
 
-/** Photos and the simulated photo analysis are NOT persisted yet (private Storage comes later), so they are excluded from change detection. */
-const projSig = (p: Project) => sig({ ...p, photos: undefined, photoAnalysis: undefined });
+async function syncMilestones(sb: SupabaseClient, project: Project, previous?: Project) {
+  const changed = project.milestones.filter((m) => !previous?.milestones.some((old) => old.id === m.id && sig(old) === sig(m)));
+  if (!changed.length) return;
+  fail("שמירת אבני דרך", (await sb.from("milestones").upsert(changed.map((m) => ({
+    id: m.id, project_id: project.id, title: m.title, due_date: m.dueDate || null, done: m.done,
+  })))).error);
+}
+
+/** Photos are uploaded at creation. Analysis stays local, and invoice/milestone updates have separate write paths. */
+const projSig = (p: Project) => sig({ ...p, photos: undefined, photoAnalysis: undefined, invoices: undefined, milestones: undefined });
 
 export async function syncProjects(sb: SupabaseClient, userId: string, prev: Project[], next: Project[]) {
   for (const p of prev) if (!next.some((n) => n.id === p.id)) { fail("מחיקת פרויקט", (await sb.from("renovation_projects").delete().eq("id", p.id)).error); await removeFolder(sb, PHOTO_BUCKET, `${userId}/${p.id}`).catch(() => undefined); }
   for (const n of next) {
     const old = prev.find((p) => p.id === n.id);
-    if (!old || projSig(old) !== projSig(n)) await saveProject(sb, userId, n, !old);
+    if (!old || projSig(old) !== projSig(n)) await saveProject(sb, userId, n, old);
+    if (n.milestones !== old?.milestones) await syncMilestones(sb, n, old);
   }
+}
+
+
+export async function saveProjectInvoice(sb: SupabaseClient, projectId: string, invoice: SavedInvoice) {
+  const { error } = await sb.rpc("save_project_invoice", {
+    p_project_id: projectId,
+    p_invoice_id: invoice.id,
+    p_vat_included: invoice.vatIncluded,
+    p_lines: invoice.lines.map((line) => ({
+      description: line.description, boq_key: line.boqKey, amount_agorot: line.amountAgorot,
+    })),
+  });
+  fail("שמירת חשבונית", error);
 }

@@ -7,6 +7,8 @@ import { useStore } from "@/components/store";
 import { FloorPlan } from "@/components/floor-plan";
 import { Badge, Button, Card, EmptyState, Field, Input, Notice, PageHeader, Spinner, TableWrap, Td, Textarea, Th } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { priceGeneratedBoq } from "@/lib/catalog";
+import { usePriceList } from "@/lib/hooks/use-price-list";
 import { boqTotals, generateBoq, moveItem } from "@/lib/boq";
 import { demoPhotoDataUrl, snapshotRoom } from "@/lib/demo-data";
 import { CONDITION_ITEMS, buildConditionReport } from "@/lib/condition";
@@ -20,8 +22,9 @@ const STEPS = ["נכס", "חדרים", "היקף עבודה", "תמונות", "�
 const emptyDraft = (): WizardDraft => ({ step: 0, propertyId: null, roomIds: [], scope: [], notes: "", photos: [], finish: "standard", budgetShekels: 35000, startDate: "", endDate: "", name: "", analysis: null, condition: [] });
 
 function Wizard() {
-  const { state, run } = useStore();
+  const { state, run, mode } = useStore();
   const router = useRouter();
+  const catalog = usePriceList(mode === "cloud");
   const qs = useSearchParams();
   const [d, setD] = useState<WizardDraft>(() => {
     const qp = qs.get("property"), qr = qs.get("room");
@@ -36,7 +39,11 @@ function Wizard() {
 
   const rooms = useMemo(() => property?.rooms.filter((r) => d.roomIds.includes(r.id)) ?? [], [property, d.roomIds]);
   const snapshots = useMemo(() => rooms.map((r) => snapshotRoom(r)), [rooms]);
-  const boqPreview = useMemo(() => (snapshots.length && d.scope.length ? generateBoq(snapshots, d.scope, d.finish, "preview") : []), [snapshots, d.scope, d.finish]);
+  const boqPreview = useMemo(() => {
+    if (!snapshots.length || !d.scope.length) return [];
+    const items = generateBoq(snapshots, d.scope, d.finish, "preview");
+    return catalog.items ? priceGeneratedBoq(items, catalog.items) : items;
+  }, [snapshots, d.scope, d.finish, catalog.items]);
   const totals = boqTotals(boqPreview);
   const budget = ils(d.budgetShekels || 0);
 
@@ -62,7 +69,8 @@ function Wizard() {
 
   function create() {
     try {
-      const p = run((r) => r.createProject({ propertyId: d.propertyId!, roomIds: d.roomIds, scope: d.scope, notes: d.notes, photos: d.photos, finish: d.finish, budgetAgorot: budget, startDate: d.startDate, endDate: d.endDate, name: d.name, analysis: d.analysis }));
+      if (mode === "cloud" && !catalog.items) throw new Error("יש לטעון את המחירון הארצי לפני יצירת הפרויקט");
+      const p = run((r) => r.createProject({ propertyId: d.propertyId!, roomIds: d.roomIds, scope: d.scope, notes: d.notes, photos: d.photos, finish: d.finish, budgetAgorot: budget, startDate: d.startDate, endDate: d.endDate, name: d.name, analysis: d.analysis, catalog: catalog.items ?? undefined }));
       router.push(`/projects/${p.id}/boq`);
     } catch (e) { setError((e as Error).message); }
   }
@@ -72,11 +80,11 @@ function Wizard() {
     <Card>
       <h3 className="font-bold">{title}</h3><p className="mb-3 text-xs text-slate-500">{hint}</p>
       <div className="mb-3 flex flex-wrap gap-2">
-        <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand"><ImagePlus className="h-4 w-4" aria-hidden />העלאת תמונות
+        <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-surface px-4 text-sm font-semibold hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand"><ImagePlus className="h-4 w-4" aria-hidden />העלאת תמונות
           <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" data-testid={`upload-${kind}`} onChange={(e) => { addFiles(e.target.files, kind); e.target.value = ""; }} /></label>
-        <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand sm:hidden"><Camera className="h-4 w-4" aria-hidden />צילום
+        <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-surface px-4 text-sm font-semibold hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand sm:hidden"><Camera className="h-4 w-4" aria-hidden />צילום
           <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { addFiles(e.target.files, kind); e.target.value = ""; }} /></label>
-        <Button variant="soft" onClick={() => addDemo(kind)} data-testid={`demo-photo-${kind}`}>טעינת תמונת דמו</Button>
+        {mode === "demo" && <Button variant="soft" onClick={() => addDemo(kind)} data-testid={`demo-photo-${kind}`}>טעינת תמונת דמו</Button>}
       </div>
       <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); addFiles(e.dataTransfer.files, kind); }} className="grid min-h-24 gap-3 rounded-xl border-2 border-dashed border-slate-200 p-3 sm:grid-cols-2">
         {list(kind).length === 0 && <p className="col-span-full self-center text-center text-sm text-slate-400">גררו לכאן תמונות</p>}
@@ -86,7 +94,7 @@ function Wizard() {
             <img src={p.dataUrl} alt={p.label} className="h-16 w-20 rounded-lg object-cover" />
             <div className="min-w-0 flex-1"><Input aria-label="תיאור תמונה" value={p.label} onChange={(e) => patch({ photos: d.photos.map((x) => (x.id === p.id ? { ...x, label: e.target.value } : x)) })} className="h-8 text-xs" />
               <div className="mt-1 flex gap-1"><button aria-label="הזזה למעלה" className="rounded p-1 hover:bg-slate-200" onClick={() => patch({ photos: moveItem(d.photos, i, i - 1) })}><ChevronUp className="h-4 w-4" /></button><button aria-label="הזזה למטה" className="rounded p-1 hover:bg-slate-200" onClick={() => patch({ photos: moveItem(d.photos, i, i + 1) })}><ChevronDown className="h-4 w-4" /></button>
-                <button aria-label="הסרת תמונה" className="ms-auto rounded p-1 text-danger hover:bg-red-50" onClick={() => patch({ photos: d.photos.filter((x) => x.id !== p.id), analysis: null })}><Trash2 className="h-4 w-4" /></button></div></div>
+                <button aria-label="הסרת תמונה" className="ms-auto rounded p-1 text-danger hover:bg-danger-50" onClick={() => patch({ photos: d.photos.filter((x) => x.id !== p.id), analysis: null })}><Trash2 className="h-4 w-4" /></button></div></div>
           </div>))}
       </div>
     </Card>
@@ -94,11 +102,14 @@ function Wizard() {
 
   return (
     <>
-      <PageHeader title="פרויקט שיפוץ חדש" subtitle="ההתקדמות נשמרת אוטומטית — אפשר להמשיך אחר כך." />
+      <PageHeader title="פרויקט שיפוץ חדש" subtitle="הטיוטה נשמרת בדפדפן — אפשר להמשיך אחר כך." />
+      {mode === "cloud" && !catalog.items && <Notice tone={catalog.error ? "danger" : "info"} className="mb-4">
+        {catalog.error ? <>{catalog.error} <Button variant="secondary" onClick={catalog.retry}>ניסיון חוזר</Button></> : "טוען מחירון ארצי…"}
+      </Notice>}
       <ol className="mb-6 flex gap-1 overflow-x-auto pb-2" aria-label="שלבי האשף">
         {STEPS.map((s, i) => (
           <li key={s} className="flex-1 min-w-[84px]"><button disabled={i > d.step && !canNext} onClick={() => i <= d.step && go(i)} aria-current={i === d.step ? "step" : undefined}
-            className={cn("w-full rounded-xl px-2 py-2 text-xs font-semibold transition-colors", i === d.step ? "bg-brand text-white" : i < d.step ? "bg-brand-50 text-brand-700" : "bg-white text-slate-400")}>
+            className={cn("w-full rounded-xl px-2 py-2 text-xs font-semibold transition-colors", i === d.step ? "bg-brand text-on-brand" : i < d.step ? "bg-brand-50 text-brand-700" : "bg-surface text-slate-400")}>
             <span className="me-1">{i < d.step ? <Check className="inline h-3 w-3" /> : i + 1}</span>{s}</button></li>))}
       </ol>
       {error && <Notice tone="danger" className="mb-4">{error}</Notice>}
@@ -109,7 +120,7 @@ function Wizard() {
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {state.properties.map((p) => (
               <button key={p.id} onClick={() => patch({ propertyId: p.id, roomIds: p.id === d.propertyId ? d.roomIds : [] })} aria-pressed={d.propertyId === p.id} data-testid="wizard-property"
-                className={cn("rounded-2xl border-2 bg-white p-5 text-start shadow-card transition", d.propertyId === p.id ? "border-brand" : "border-transparent hover:border-brand-100")}>
+                className={cn("rounded-2xl border-2 bg-surface p-5 text-start shadow-card transition", d.propertyId === p.id ? "border-brand" : "border-transparent hover:border-brand-100")}>
                 <p className="font-bold">{p.name}</p><p className="text-sm text-slate-500">{p.city} · {p.totalAreaSqm} מ״ר</p></button>))}
           </div>
           <Link href="/properties" className="text-sm text-brand underline">יצירת נכס חדש</Link>
@@ -130,7 +141,7 @@ function Wizard() {
         <Card><h2 className="mb-1 text-lg font-bold">היקף העבודה</h2><p className="mb-4 text-sm text-slate-500">אפשר לבחור כמה סוגי עבודות.</p>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label="סוגי עבודה">
             {WORK_CATEGORIES.map((c) => (
-              <label key={c} className={cn("flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3 text-sm font-medium transition", d.scope.includes(c) ? "border-brand bg-brand-50" : "border-slate-100 bg-white hover:border-brand-100")}>
+              <label key={c} className={cn("flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3 text-sm font-medium transition", d.scope.includes(c) ? "border-brand bg-brand-50" : "border-slate-100 bg-surface hover:border-brand-100")}>
                 <input type="checkbox" className="h-4 w-4 accent-brand" checked={d.scope.includes(c)} onChange={() => patch({ scope: d.scope.includes(c) ? d.scope.filter((x) => x !== c) : [...d.scope, c] })} />{WORK_LABEL[c]}</label>))}
           </div>
           <div className="mt-4"><Field label="דרישות נוספות (טקסט חופשי)" htmlFor="notes"><Textarea id="notes" value={d.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder="למשל: מקלחון זכוכית, ריצוף גדול פורמט…" /></Field></div></Card>)}
@@ -154,7 +165,7 @@ function Wizard() {
               <label key={f} className={cn("cursor-pointer rounded-xl border-2 p-3 text-center text-sm font-semibold", d.finish === f ? "border-brand bg-brand-50" : "border-slate-100")}><input type="radio" name="finish" className="sr-only" checked={d.finish === f} onChange={() => patch({ finish: f })} />{FINISH_LABEL[f]}</label>))}</div></fieldset>
             <div className="grid grid-cols-2 gap-3"><Field label="תאריך התחלה מועדף" htmlFor="sd"><Input id="sd" type="date" value={d.startDate} onChange={(e) => patch({ startDate: e.target.value })} /></Field><Field label="תאריך סיום רצוי" htmlFor="ed"><Input id="ed" type="date" value={d.endDate} onChange={(e) => patch({ endDate: e.target.value })} /></Field></div></Card>
           <Card><h3 className="mb-2 font-bold">אומדן ראשוני (להמחשה)</h3>
-            <p className="text-3xl font-extrabold">{formatILS(totals.minInclVat)} – {formatILS(totals.maxInclVat)}</p><p className="text-xs text-slate-500">כולל מע״מ · מחירי דמו להמחשה בלבד, אינם מחירי שוק מאומתים</p>
+            <p className="text-3xl font-extrabold">{formatILS(totals.minInclVat)} – {formatILS(totals.maxInclVat)}</p><p className="text-xs text-slate-500">כולל מע״מ · {catalog.items ? "מחירון ארצי לפריטים תואמים והערכות דמו ליתר הפריטים" : "מחירי דמו להמחשה בלבד"}</p>
             <p className={cn("mt-3 text-sm font-semibold", totals.midInclVat > budget ? "text-danger" : "text-success")}>{totals.midInclVat > budget ? `אמצע הטווח (${formatILS(totals.midInclVat)}) גבוה מהתקציב` : `אמצע הטווח (${formatILS(totals.midInclVat)}) בתוך התקציב`}</p></Card>
         </div>)}
 
@@ -171,7 +182,7 @@ function Wizard() {
             <div><dt className="text-slate-500">אומדן (כולל מע״מ, להמחשה)</dt><dd className="font-semibold">{formatILS(totals.minInclVat)} – {formatILS(totals.maxInclVat)}</dd></div>
           </dl>
           {rooms.some((r) => r.verification !== "verified") && <Notice tone="warning">חלק מהחדרים טרם אומתו — הכמויות יסומנו כבעלות ביטחון נמוך ויידרש אישורכם.</Notice>}
-          <Button size="lg" onClick={create} data-testid="create-project">אישור ויצירת כתב כמויות</Button></Card>)}
+          <Button size="lg" disabled={mode === "cloud" && !catalog.items} onClick={create} data-testid="create-project">אישור ויצירת כתב כמויות</Button></Card>)}
 
       {d.step > 0 && !property && <EmptyState title="לא נבחר נכס" action={<Button onClick={() => go(0)}>בחירת נכס</Button>} />}
 

@@ -4,8 +4,8 @@ test("primary renovation journey (demo)", async ({ page }) => {
   // Open demo
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "שיפוץ הבית מתחיל בהחלטה חכמה" })).toBeVisible();
-  await page.getByTestId("cta-demo").click();
-  await expect(page.getByTestId("demo-badge")).toBeVisible();
+  await page.getByTestId("cta-demo").click({ force: true }); // the hero 3D scene keeps animating, so Playwright never sees the button as "stable"
+  await expect(page.getByTestId("demo-badge")).toBeVisible({ timeout: 30000 }); // dashboard now renders a WebGL 3D hero; software rendering in CI is slow
 
   // Select property
   await page.getByRole("link", { name: "הנכסים שלי" }).first().click();
@@ -128,4 +128,38 @@ test("rule-based assistant answers from project data", async ({ page }) => {
   await page.getByRole("button", { name: 'כמה מ"ר ריצוף נדרשים?' }).click();
   await expect(page.getByTestId("assistant-log")).toContainText("6.6");
   await expect(page.getByTestId("assistant-log")).toContainText("מנתוני הפרויקט");
+});
+
+test("theme toggle switches dark/light and remembers the choice", async ({ page }) => {
+  await page.goto("/dashboard");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("radio", { name: "מצב בהיר" }).click();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.getByRole("radio", { name: "מצב כהה" }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+});
+
+test("project management retains edited milestones and an approved invoice after reload", async ({ page }) => {
+  await page.goto("/projects/proj-demo-bathroom/quotes");
+  await page.getByTestId("select-quote-a").click();
+  await page.goto("/projects/proj-demo-bathroom/manage");
+  await page.getByLabel("שם אבן דרך").fill("בדיקת מסירה");
+  await page.getByLabel("תאריך יעד").fill("2027-02-21");
+  await page.getByRole("button", { name: "הוספת אבן דרך" }).click();
+  await page.getByRole("listitem").filter({ hasText: "בדיקת מסירה" }).getByRole("button", { name: "עריכה" }).click();
+  await page.getByLabel("שם אבן דרך").fill("מסירה סופית");
+  await page.getByRole("button", { name: "שמירת אבן דרך" }).click();
+  await page.getByLabel("תיאור", { exact: true }).last().fill("בדיקת חיוב");
+  await page.getByLabel("סכום ₪", { exact: true }).last().fill("250");
+  await page.getByRole("button", { name: "הוספת שורה" }).click();
+  await page.getByRole("button", { name: "אישור ושמירת חשבונית" }).click();
+  await expect(page.getByRole("button", { name: "החשבונית נשמרה" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("מסירה סופית")).toBeVisible();
+  await expect(page.getByText("חשבוניות שנשמרו")).toBeVisible();
+  await page.locator("summary").filter({ hasText: "250" }).click();
+  await expect(page.getByText(/בדיקת חיוב/)).toBeVisible();
 });

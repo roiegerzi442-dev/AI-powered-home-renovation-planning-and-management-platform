@@ -5,7 +5,7 @@ import type { Room } from "@/lib/schemas";
 import { centroid, fromMeters, toMeters, type Pt } from "@/lib/geometry";
 import { Button } from "./ui";
 
-const FILL: Record<string, string> = { living: "#EDE7FD", kitchen: "#FFF0DB", bedroom: "#E4EEFB", office: "#E3F5EA", bathroom: "#D9F0F4", toilet: "#DDEFF2", hallway: "#F0F1F6", balcony: "#EAF4DD", other: "#F0F1F6" };
+const FILL: Record<string, string> = Object.fromEntries(["living", "kitchen", "bedroom", "office", "bathroom", "toilet", "hallway", "balcony", "other"].map((t) => [t, `var(--rf-${t})`]));
 
 type Props = {
   rooms: Room[]; plan: { widthM: number; heightM: number };
@@ -52,7 +52,7 @@ export function FloorPlan({ rooms, plan, selectedIds, onSelect, multi = false, e
       </div>
       <svg
         ref={svgRef} viewBox={vb} role="group" aria-label="תכנית קומה אינטראקטיבית" data-testid="floor-plan"
-        className="w-full touch-none select-none rounded-2xl border border-slate-200 bg-white"
+        className="w-full touch-none select-none rounded-2xl border border-slate-200 bg-surface"
         onWheel={(e) => { zoom(e.deltaY < 0 ? 1.1 : 0.9); }}
         onPointerDown={(e) => { if ((e.target as Element).closest("[data-room]") || (e.target as Element).closest("[data-handle]")) return; pan.current = { sx: e.clientX, sy: e.clientY, ox: view.x, oy: view.y, moved: false }; (e.currentTarget as Element).setPointerCapture(e.pointerId); }}
         onPointerMove={(e) => {
@@ -62,7 +62,7 @@ export function FloorPlan({ rooms, plan, selectedIds, onSelect, multi = false, e
         onPointerUp={() => { if (drag) { onPolygonChange?.(drag.roomId, drag.poly); setDrag(null); } if (pan.current && !pan.current.moved) onSelect([]); pan.current = null; }}
       >
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
-          <rect x={0} y={0} width={plan.widthM} height={plan.heightM} fill="#FAFBFE" stroke="#E2E6F0" strokeWidth={0.03} strokeDasharray="0.15 0.1" />
+          <rect x={0} y={0} width={plan.widthM} height={plan.heightM} fill="var(--plan-bg)" stroke="var(--plan-line)" strokeWidth={0.03} strokeDasharray="0.15 0.1" />
           {backgroundUrl && <image href={backgroundUrl} x={0} y={0} width={plan.widthM} height={plan.heightM} opacity={0.4} preserveAspectRatio="none" />}
           {polys.map(({ r, m }) => {
             const sel = selectedIds.includes(r.id), hov = hover === r.id, c = centroid(m);
@@ -70,20 +70,20 @@ export function FloorPlan({ rooms, plan, selectedIds, onSelect, multi = false, e
               <g key={r.id} data-room={r.id} data-testid={`room-${r.id}`} role="button" tabIndex={0} aria-pressed={sel} aria-label={`${r.name}, ${r.areaSqm} מ"ר`} className="cursor-pointer outline-none"
                 onClick={(e) => select(r.id, e.shiftKey || e.metaKey || e.ctrlKey)} onPointerEnter={() => setHover(r.id)} onPointerLeave={() => setHover(null)}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(r.id, e.shiftKey); } }}>
-                <polygon points={m.map((p) => `${p.x},${p.y}`).join(" ")} fill={sel ? "#CDBDF9" : FILL[r.type] ?? FILL.other} fillOpacity={hov && !sel ? 0.8 : 1} stroke={sel ? "#7047EB" : "#8A94B2"} strokeWidth={sel ? 0.09 : 0.05} strokeLinejoin="round" />
-                <text x={c.x} y={c.y - 0.05} textAnchor="middle" fontSize={0.33} fontWeight={700} fill="#151C32" style={{ pointerEvents: "none" }}>{r.name}</text>
-                <text x={c.x} y={c.y + 0.33} textAnchor="middle" fontSize={0.27} fill="#4A5576" style={{ pointerEvents: "none" }}>{r.areaSqm} מ״ר</text>
-                {r.verification !== "verified" && <text x={c.x} y={c.y + 0.68} textAnchor="middle" fontSize={0.22} fill="#EA8A0C" style={{ pointerEvents: "none" }}>טרם אומת</text>}
+                <polygon points={m.map((p) => `${p.x},${p.y}`).join(" ")} fill={sel ? "var(--rf-selected)" : FILL[r.type] ?? FILL.other} fillOpacity={hov && !sel ? 0.8 : 1} stroke={sel ? "rgb(var(--brand))" : "var(--plan-wall)"} strokeWidth={sel ? 0.09 : 0.05} strokeLinejoin="round" />
+                <text x={c.x} y={c.y - 0.05} textAnchor="middle" fontSize={0.33} fontWeight={700} fill="var(--plan-text)" style={{ pointerEvents: "none" }}>{r.name}</text>
+                <text x={c.x} y={c.y + 0.33} textAnchor="middle" fontSize={0.27} fill="var(--plan-text-2)" style={{ pointerEvents: "none" }}>{r.areaSqm} מ״ר</text>
+                {r.verification !== "verified" && <text x={c.x} y={c.y + 0.68} textAnchor="middle" fontSize={0.22} fill="rgb(var(--warning))" style={{ pointerEvents: "none" }}>טרם אומת</text>}
                 {sel && m.map((p, i) => {
                   const n = m[(i + 1) % m.length]; const len = Math.hypot(n.x - p.x, n.y - p.y); if (len < 0.9) return null;
                   const mx = (p.x + n.x) / 2, my = (p.y + n.y) / 2, dx = mx - c.x, dy = my - c.y, d = Math.hypot(dx, dy) || 1;
-                  return <text key={i} x={mx + (dx / d) * 0.3} y={my + (dy / d) * 0.3 + 0.08} textAnchor="middle" fontSize={0.24} fill="#5F37D6" fontWeight={700} stroke="#fff" strokeWidth={0.07} paintOrder="stroke" style={{ pointerEvents: "none" }}>{len.toFixed(2)} מ׳</text>;
+                  return <text key={i} x={mx + (dx / d) * 0.3} y={my + (dy / d) * 0.3 + 0.08} textAnchor="middle" fontSize={0.24} fill="rgb(var(--brand-700))" fontWeight={700} stroke="rgb(var(--surface))" strokeWidth={0.07} paintOrder="stroke" style={{ pointerEvents: "none" }}>{len.toFixed(2)} מ׳</text>;
                 })}
                 </g>
             );
           })}
           {editing && (drag?.roomId === editing.r.id ? toMeters(drag.poly, plan.widthM, plan.heightM) : editing.m).map((p, i) => (
-            <circle key={i} data-handle cx={p.x} cy={p.y} r={0.16} fill="#7047EB" stroke="#fff" strokeWidth={0.05} className="cursor-grab" data-testid={`handle-${i}`}
+            <circle key={i} data-handle cx={p.x} cy={p.y} r={0.16} fill="rgb(var(--brand))" stroke="rgb(var(--surface))" strokeWidth={0.05} className="cursor-grab" data-testid={`handle-${i}`}
               onPointerDown={(e) => { e.stopPropagation(); (e.currentTarget as Element).setPointerCapture(e.pointerId); setDrag({ roomId: editing.r.id, idx: i, poly: editing.r.polygon }); }} />
           ))}
         </g>
