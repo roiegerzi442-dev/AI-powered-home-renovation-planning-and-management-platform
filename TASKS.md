@@ -1,18 +1,29 @@
 # TASKS
-✅ done · 🟡 partial · ⬜ not started
+✅ done · 🟡 partial · ⬜ not started · "unverified" = written and unit-tested but never run against the live Supabase project by the author
 
-## Phase 1 — Core demo (✅ on this branch)
-- ✅ Tooling, CI workflow, Vercel config, docs
-- ✅ Domain core + unit tests (money/VAT, geometry, BOQ, quotes, forecast, invoices, calculator, authz policy)
-- ✅ Demo data (100 m² apartment, bathroom project, 3 quotes) + localStorage repository
-- ✅ Landing, dashboard, properties CRUD, SVG floor plan (zoom/pan/select/vertex edit/calibration), room details
-- ✅ 7-step wizard with persisted draft, photo upload (MIME/size validated), simulated AI analysis
-- ✅ BOQ (edit/add/remove/reorder/confirm, print-to-PDF), quote comparison + pasted-text quote, forecast scenarios/sliders, calculator, price table
-- 🟡 Cloud sync (Supabase, RLS): properties, rooms, projects, BOQ, quotes, change orders, payments. Plan files + project photos in private Storage buckets (SVG demo images stay local). Needs migrations 0002–0005.
-- 🟡 Project management (milestones, change orders, manual invoice reconciliation, payments)
-- ✅ Playwright primary journey
+## Working today
+- ✅ Demo mode (no login): full journey, fictional data, simulated AI, illustrative prices
+- ✅ Domain core + 47 unit tests; Playwright demo journey (3 tests)
+- ✅ Auth (email/password), profile trigger, table grants (unverified: login error under investigation)
+- 🟡 Cloud persistence (unverified end to end): properties, rooms, floor-plan files, projects, BOQ, quotes, change orders, payments, project photos (private Storage)
+- 🟡 Marketplace (unverified): contractor profile, matching open requests, quote builder, owner publishes request, messages, notifications, admin verification. Migrations 0001–0006.
 
-## Phase 2 — Real backend: 🟡 SQL schema + RLS draft only (unverified); no auth, no SupabaseRepository, no storage
-## Phase 3 — Live AI: ⬜ (interface + DemoAIProvider only)
-## Phase 4 — Contractor marketplace: ⬜ (routes marked "בקרוב")
-## Phase 5 — Advanced: 🟡 forecast/change orders in demo; assistant, invoice AI, market aggregation ⬜
+## Missing for real-world use
+### A. Launch blockers (no AI needed)
+- ⬜ Confirm live login/registration for owner, contractor, admin; fix whatever fails
+- ⬜ Password reset; custom SMTP (Supabase built-in mail is rate-limited); re-enable Confirm email
+- ⬜ Privacy policy + terms pages; consent records (user_consents) for photo/plan sharing and data use
+- ⬜ Account deletion + data export (incl. Storage files)
+- ⬜ Security: server-side rate limiting, security headers/CSP, content-based MIME checks, audit of RLS with two real accounts
+- ⬜ Project lifecycle: owner accepts a quote → contractor notified; project completion → saved to property renovation history
+- ⬜ Contractor side: accepted projects, milestones, portfolio photos, optional documents; verified-only reviews
+- ⬜ Email notifications (quote received, message)
+- ⬜ Cloud e2e tests against a separate Supabase test project
+
+### B. Live AI (needs ANTHROPIC_API_KEY, server-side only)
+- ⬜ Floor-plan analysis (candidates only; user must verify), room photo analysis, contractor quote extraction (PDF/image/text), invoice extraction, forecast/comparison explanations, project assistant
+- ⬜ Zod-validated output, timeouts, retries, size limits, rate limits, prompt-injection handling
+
+### C. Product/ops
+- ⬜ Real (verified) market price data; consented anonymised aggregation
+- ⬜ Real PDF export; Google sign-in; custom domain; monitoring/backups; accessibility + mobile QA
