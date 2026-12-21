@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { pointSchema } from "../schemas";
+import { pointSchema, type RoomType } from "../schemas";
 import { validatePolygon, toMeters } from "../geometry";
 
 /** Response of the Python floor-plan service (services/floorplan). Validated — never trusted blindly. */
@@ -10,7 +10,7 @@ export const detectionResponseSchema = z.object({
 });
 export type DetectionResponse = z.input<typeof detectionResponseSchema>;
 
-export type RoomCandidate = { name: string; type: "other" | "hallway"; polygon: { x: number; y: number }[] };
+export type RoomCandidate = { name: string; type: RoomType; polygon: { x: number; y: number }[] };
 export type FloorPlanAnalysis = {
   simulated: false; model: "opencv-floorplan-v1";
   /** Plan size in meters derived from the USER-calibrated width and the image aspect ratio. */
