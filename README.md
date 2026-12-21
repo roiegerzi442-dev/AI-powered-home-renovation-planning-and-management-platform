@@ -26,8 +26,8 @@ PW_CHROMIUM_PATH=/path/to/chromium npm run e2e   # Playwright (בונה ומרי
 ## Supabase (שלב 2 — טיוטה, לא מאומתת)
 `supabase/migrations/0001_schema.sql` מכיל סכמה מלאה (33 טבלאות) + RLS ראשוני. **לא הורץ מול מופע Supabase חי** ויש בו TODO (מדיניות קבלנים/אדמין, Storage, seed). להרצה: `supabase link` ואז `supabase db push` בסביבת פיתוח בלבד ובדיקה ידנית של המדיניות. אין עדיין `SupabaseRepository` — ה-UI תלוי ב-`DataRepository`.
 
-## AI (שלב 3)
-קיים ממשק `AIProvider` ו-`DemoAIProvider` בלבד. חיבור Anthropic ייעשה בצד שרת בלבד, עם אימות Zod, timeouts, rate limiting, והתייחסות למסמכים כתוכן לא מהימן.
+## ללא AI חיצוני
+בכוונה אין שימוש ב-API של בינה מלאכותית. במקומו: קריאת טקסט מ-PDF/תמונה **בדפדפן** (pdf.js + Tesseract.js), פענוח כללים להצעות וחשבוניות (תמיד כמועמד לבדיקה), רשימת סימון ידנית למצב קיים, ועוזר פרויקט מבוסס כללים. אם יתווסף AI בעתיד: שרת בלבד, אימות פלט, הגבלת קצב ואישור משתמש. ראו `OPERATIONS.md` לתפעול.
 
 ## ארכיטקטורה
 ראו `CLAUDE.md` ו-`IMPLEMENTATION_PLAN.md`. ליבה דטרמיניסטית ב-`src/lib` (כסף באגורות, גאומטריה, כתב כמויות, הצעות, תחזית, חשבוניות, מחשבון).

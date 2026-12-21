@@ -20,10 +20,14 @@
 - ⬜ Email notifications (quote received, message)
 - ⬜ Cloud e2e tests against a separate Supabase test project
 
-### B. Live AI (needs ANTHROPIC_API_KEY, server-side only)
-- ⬜ Floor-plan analysis (candidates only; user must verify), room photo analysis, contractor quote extraction (PDF/image/text), invoice extraction, forecast/comparison explanations, project assistant
-- ⬜ Zod-validated output, timeouts, retries, size limits, rate limits, prompt-injection handling
+### B. Free (no-AI) document & assistance layer — decision: no external AI API for now
+- ✅ On-device PDF text (pdf.js, verified in e2e) and OCR (Tesseract.js Hebrew+English; not exercised in CI: needs CDN language data)
+- ✅ Deterministic Hebrew quote/invoice parser with warnings + unit tests; always a candidate the user reviews
+- ✅ Existing-condition checklist (replaces simulated photo AI); rule-based project assistant
+- ⬜ Floor-plan auto-detection (would need a GPU model server or an AI API) — manual drawing only
+- ⬜ If AI is added later: server-side only, Zod-validated, rate-limited, user-approved candidates
 
 ### C. Product/ops
 - ⬜ Real (verified) market price data; consented anonymised aggregation
-- ⬜ Real PDF export; Google sign-in; custom domain; monitoring/backups; accessibility + mobile QA
+- ✅ /api/health, security headers, error pages, OPERATIONS.md, CI audit step
+- ⬜ Real PDF export; Google sign-in; custom domain; uptime monitor + backups (see OPERATIONS.md); accessibility + mobile QA

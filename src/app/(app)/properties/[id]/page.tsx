@@ -99,7 +99,7 @@ export default function PropertyPage({ params }: { params: Promise<{ id: string 
           )}
           <Card>
             <h3 className="mb-2 flex items-center gap-2 font-bold"><FileUp className="h-4 w-4" aria-hidden /> תכנית אדריכלית</h3>
-            <p className="mb-3 text-sm text-slate-600">PDF, PNG או JPG (עד 10MB). בהתחברות הקובץ נשמר בענן באחסון פרטי (גישה רק לבעלים); במצב הדגמה הוא נשמר בדפדפן בלבד. <b>זיהוי חדרים אוטומטי באמצעות AI אינו זמין בהדגמה</b> — הוא ייתווסף בשלב 3 ויסומן כמועמד עד לאישורכם. כרגע: העלאה, כיול מידה וציור חדרים ידני.</p>
+            <p className="mb-3 text-sm text-slate-600">PDF, PNG או JPG (עד 10MB). בהתחברות הקובץ נשמר בענן באחסון פרטי (גישה רק לבעלים); במצב הדגמה הוא נשמר בדפדפן בלבד. <b>המערכת אינה מזהה חדרים מהתכנית אוטומטית</b>: מעלים תכנית, מכיילים מידה ידועה, ומציירים את החדרים ידנית על גבי התכנית (המידות מחושבות בקוד, ומאומתות רק אחרי אישורכם).</p>
             <input type="file" accept=".pdf,.png,.jpg,.jpeg" aria-label="העלאת תכנית" onChange={(e) => onPlanFile(e.target.files?.[0])} className="text-sm" />
             {(calib || !property.plan.calibrated) && property.plan.source !== "demo" && (
               <div className="mt-4 grid gap-3 sm:grid-cols-3">

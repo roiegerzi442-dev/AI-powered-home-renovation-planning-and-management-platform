@@ -11,7 +11,9 @@ import { buildQuoteRequestShare, buildRequestPayload } from "@/lib/authz";
 import { getSupabase } from "@/lib/supabase/client";
 import { closeRequest, getProjectRequest, publishRequest } from "@/lib/marketplace";
 import { demoQuotesForBoq } from "@/lib/demo-data";
-import { getAIProvider } from "@/lib/ai/provider";
+import { parseQuoteDocument } from "@/lib/extract/quote-parser";
+import { quoteFromParsed } from "@/lib/extract/to-quote";
+import { DocumentImport } from "@/components/document-import";
 import { compareQuotes, explainComparison, questionsForContractor } from "@/lib/quotes";
 import { formatILS } from "@/lib/money";
 import type { Quote } from "@/lib/schemas";
@@ -29,6 +31,7 @@ export default function QuotesPage({ params }: { params: Promise<{ id: string }>
   const [text, setText] = useState("");
   const [name, setName] = useState("");
   const [candidate, setCandidate] = useState<Quote | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [showShare, setShowShare] = useState(false);
 
@@ -44,7 +47,8 @@ export default function QuotesPage({ params }: { params: Promise<{ id: string }>
     try {
       if (!name.trim()) throw new Error("יש להזין שם קבלן");
       if (text.trim().length < 5) throw new Error("יש להדביק טקסט הצעה");
-      setCandidate(await getAIProvider().extractContractorQuote({ text, contractorName: name.trim() }));
+      const parsed = parseQuoteDocument(text); setWarnings(parsed.warnings); setCandidate(parsed.items.length ? quoteFromParsed(name.trim(), parsed) : null);
+      if (!parsed.items.length) throw new Error("לא זוהו שורות מחיר בטקסט. הקלידו שורה לכל סעיף, בצורה: תיאור – סכום.");
     } catch (e) { setErr((e as Error).message); }
   }
 
@@ -82,14 +86,16 @@ export default function QuotesPage({ params }: { params: Promise<{ id: string }>
       </Card>
 
       <Card>
-        <CardTitle>הוספת הצעה חיצונית (הדבקת טקסט)</CardTitle>
-        <p className="mb-3 text-xs text-slate-500">הדביקו הצעה בפורמט ״תיאור – סכום״ בכל שורה. הפענוח כאן הוא כללי-טקסט פשוט (לא AI) והתוצאה היא מועמד לבדיקתכם. פענוח PDF/תמונה באמצעות AI יתווסף בשלב 3.</p>
+        <CardTitle>הוספת הצעה חיצונית</CardTitle>
+        <p className="mb-3 text-xs text-slate-500">ייבאו PDF או תמונה של ההצעה, או הדביקו את הטקסט. הפענוח מבוסס כללים (לא AI): הוא מזהה שורות מחיר, מע״מ, אחריות, תשלום ותוקף, ותמיד מציג תוצאה לבדיקתכם לפני שהיא נכנסת להשוואה.</p>
+        <div className="mb-3"><DocumentImport onText={setText} /></div>
         <div className="grid gap-3 sm:grid-cols-[240px_1fr]"><Field label="שם הקבלן" htmlFor="ext-name"><Input id="ext-name" value={name} onChange={(e) => setName(e.target.value)} /></Field>
           <Field label="טקסט ההצעה" htmlFor="ext-text"><Textarea id="ext-text" value={text} onChange={(e) => setText(e.target.value)} placeholder={'איטום רצפה – 3,000\nריצוף – 4,000\nלא כולל מע"מ'} /></Field></div>
         {err && <p role="alert" className="mt-2 text-sm text-danger">{err}</p>}
         <Button className="mt-3" variant="secondary" onClick={extract}><ClipboardPaste className="h-4 w-4" aria-hidden /> פענוח</Button>
         {candidate && (
-          <div className="mt-4 rounded-xl border border-warning/40 bg-warning-50 p-3 text-sm"><p className="font-bold">מועמד לבדיקה — {candidate.contractorName} ({VAT_LABEL[candidate.vat]})</p>
+          <div className="mt-4 rounded-xl border border-warning/40 bg-warning-50 p-3 text-sm"><p className="font-bold">מועמד לבדיקה — {candidate.contractorName} ({VAT_LABEL[candidate.vat]}){candidate.warrantyMonths !== null && ` · אחריות ${candidate.warrantyMonths} חודשים`}{candidate.durationDays !== null && ` · ${candidate.durationDays} ימי עבודה`}</p>
+            {warnings.length > 0 && <ul className="my-2 list-disc space-y-1 ps-5 text-xs text-orange-900">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
             <ul className="my-2 list-disc ps-5">{candidate.items.map((i) => <li key={i.id}>{i.description} — {formatILS(i.totalAgorot)} {i.boqKey ? <Badge tone="brand">מופה</Badge> : <Badge tone="warning">לא מופה לכתב כמויות</Badge>}</li>)}</ul>
             <Button onClick={() => { try { run((r) => r.addQuote(id, candidate)); setCandidate(null); setText(""); setName(""); } catch (e) { setErr((e as Error).message); } }}><Check className="h-4 w-4" aria-hidden /> אישור והוספה להשוואה</Button></div>)}
       </Card>

@@ -6,7 +6,7 @@ import { JourneyDemo } from "@/components/journey-demo";
 
 const FAQ = [
   ["האם המחירים באתר אמיתיים?", "לא. במצב ההדגמה כל המחירים הם הערכות להמחשה בלבד ואינם מחירי שוק מאומתים. מאגר מחירים מאומת ייבנה בעתיד."],
-  ["האם הבינה המלאכותית באמת מנתחת את התמונות?", "במצב ההדגמה התוצאות מדומות ומסומנות ככאלה. ניתוח חי יתווסף בשלב מאוחר יותר, ותמיד יוצג כמועמד שדורש אישור שלכם."],
+  ["האם המערכת מנתחת את התמונות באמצעות בינה מלאכותית?", "כרגע לא. קריאת מסמכים (PDF ותמונה) נעשית במכשיר שלכם בטכנולוגיית זיהוי טקסט, והחישובים נעשים בקוד. תיעוד מצב הקיים הוא רשימת סימון ידנית, ולא אבחון של ליקויים נסתרים. ניתוח באמצעות AI עשוי להתווסף בעתיד, ותמיד כהצעה שדורשת את אישורכם."],
   ["מה קורה למידות החדרים?", "מידות שחולצו או נערכו נחשבות מועמדות עד שתאשרו אותן. בכל פרויקט נשמר צילום מצב של המידות כך ששינויים עתידיים לא ישנו חישובים קיימים."],
   ["האם הכתובת והתכנית שלי נחשפות לקבלנים?", "לא. לפני שליחת בקשה תראו בדיוק מה ישותף. כתובת מדויקת ותכנית מלאה לא משותפות ללא אישורכם."],
   ["האם יש תשלום באתר?", "גביית תשלום חי אינה חלק מגרסת ה-MVP. התמחור המוצג הוא הנחת עבודה שטרם אומתה."],
@@ -18,7 +18,7 @@ export default function Landing() {
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/85 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
           <Link href="/" className="flex items-center gap-2 text-xl font-extrabold"><span className="grid h-9 w-9 place-items-center rounded-xl bg-brand text-white"><BarChart3 className="h-5 w-5" /></span>RenovAI</Link>
-          <nav aria-label="ניווט" className="ms-6 hidden gap-5 text-sm font-medium text-slate-600 md:flex"><a href="#profile">פרופיל נכס</a><a href="#journey">מסע השיפוץ</a><a href="#ai">AI</a><a href="#pricing">תמחור</a><a href="#faq">שאלות נפוצות</a></nav>
+          <nav aria-label="ניווט" className="ms-6 hidden gap-5 text-sm font-medium text-slate-600 md:flex"><a href="#profile">פרופיל נכס</a><a href="#journey">מסע השיפוץ</a><a href="#ai">איך זה עובד</a><a href="#pricing">תמחור</a><a href="#faq">שאלות נפוצות</a></nav>
           <div className="flex-1" /><LinkButton href="/login" variant="ghost">התחברות</LinkButton><LinkButton href="/dashboard" size="md">התנסו במערכת</LinkButton>
         </div>
       </header>
@@ -31,7 +31,7 @@ export default function Landing() {
             <h1 className="text-4xl font-extrabold leading-tight sm:text-5xl">שיפוץ הבית מתחיל בהחלטה חכמה</h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-300">תכננו את השיפוץ, קבלו הצעות מחיר מותאמות לנכס שלכם והשוו בין קבלנים באמצעות בינה מלאכותית – במקום אחד.</p>
             <div className="mt-8 flex flex-wrap gap-3"><LinkButton href="/projects/new" size="lg" data-testid="cta-start">התחילו לתכנן שיפוץ</LinkButton><LinkButton href="/dashboard" size="lg" variant="secondary" data-testid="cta-demo">התנסו במערכת</LinkButton><LinkButton href="/register?role=contractor" size="lg" variant="ghost" className="text-white hover:bg-white/10">הצטרפו כקבלן</LinkButton></div>
-            <p className="mt-4 text-xs text-slate-400">גרסת הדגמה: נתונים בדיוניים, מחירים להמחשה ו-AI מדומה — ללא הרשמה.</p>
+            <p className="mt-4 text-xs text-slate-400">גרסת הדגמה: נתונים בדיוניים ומחירים להמחשה — ללא הרשמה.</p>
           </div>
           <div className="animate-rise rounded-2xl bg-white p-4 text-navy shadow-2xl" aria-label="תצוגה מקדימה של לוח הבקרה (איור)">
             <div className="mb-3 flex items-center justify-between text-xs text-slate-500"><span className="font-bold text-navy">שיפוץ חדר רחצה ראשי</span><span className="rounded-full bg-warning-50 px-2 py-0.5 text-orange-800">איור הדגמה</span></div>
@@ -55,9 +55,9 @@ export default function Landing() {
         <div className="rounded-2xl bg-navy p-8 text-white shadow-card"><Hammer className="mb-3 h-7 w-7 text-brand-200" aria-hidden /><h2 className="text-2xl font-extrabold">לקבלנים</h2><ul className="mt-4 space-y-2 text-sm">{["בקשות רלוונטיות לתחום ולאזור שלכם", "מידות וכתב כמויות מוכנים — פחות ביקורי הערכה", "הגשת הצעה מפורטת על אותו כתב כמויות", "ביקורות מאומתות מפרויקטים שהושלמו בפלטפורמה בלבד"].map((t) => <li key={t} className="flex gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-brand-200" aria-hidden />{t}</li>)}</ul><p className="mt-3 text-xs text-slate-400">אזור הקבלנים נמצא בפיתוח (שלב 4).</p><LinkButton href="/register?role=contractor" className="mt-5" variant="secondary">הצטרפו כקבלן</LinkButton></div>
       </section>
 
-      <section id="ai" className="bg-white py-16"><div className="mx-auto max-w-7xl px-4"><h2 className="text-3xl font-extrabold">מה ה-AI עושה — ומה לא</h2>
-        <div className="mt-6 grid gap-4 md:grid-cols-3">{[[Sparkles, "מציע, לא מחליט", "זיהוי מועמד של חדרים וחומרים — כל ערך דורש אישור משתמש."], [Calculator, "חישובים בקוד", "כל הסכומים והכמויות מחושבים באופן דטרמיניסטי, לא על ידי מודל שפה."], [TrendingUp, "הסברים בעברית", "הסבר על פערים בין הצעות ושאלות ממוקדות לקבלן."]].map(([I, t, d]) => { const Icon = I as typeof Map; return <div key={t as string} className="rounded-2xl bg-canvas p-6"><Icon className="mb-2 h-6 w-6 text-brand" aria-hidden /><h3 className="font-bold">{t as string}</h3><p className="mt-1 text-sm text-slate-600">{d as string}</p></div>; })}</div>
-        <p className="mt-4 text-sm text-slate-500">בגרסת ההדגמה ה-AI מדומה ומסומן ככזה בכל מסך. מסמכים שהועלו מטופלים כתוכן לא מהימן ולעולם אינם מפעילים הוראות.</p></div></section>
+      <section id="ai" className="bg-white py-16"><div className="mx-auto max-w-7xl px-4"><h2 className="text-3xl font-extrabold">מה המערכת עושה — ומה לא</h2>
+        <div className="mt-6 grid gap-4 md:grid-cols-3">{[[Sparkles, "קורא מסמכים במכשיר שלכם", "ייבוא הצעות וחשבוניות מ-PDF או תמונה בזיהוי טקסט מקומי. התוצאה תמיד מוצגת לבדיקה ולאישור לפני שהיא משפיעה על החישוב."], [Calculator, "חישובים בקוד", "כל הסכומים והכמויות מחושבים באופן דטרמיניסטי, לא על ידי מודל שפה."], [TrendingUp, "עוזר מבוסס כללים", "הסבר על פערים בין הצעות, תחזית חריגה ושאלות ממוקדות לקבלן — מתוך נתוני הפרויקט שלכם, עם סימון מה מאומת ומה הנחה."]].map(([I, t, d]) => { const Icon = I as typeof Map; return <div key={t as string} className="rounded-2xl bg-canvas p-6"><Icon className="mb-2 h-6 w-6 text-brand" aria-hidden /><h3 className="font-bold">{t as string}</h3><p className="mt-1 text-sm text-slate-600">{d as string}</p></div>; })}</div>
+        <p className="mt-4 text-sm text-slate-500">אין כרגע שימוש בבינה מלאכותית חיצונית: שום מסמך או תמונה לא נשלחים לצד שלישי לצורך ניתוח.</p></div></section>
 
       <section id="pricing" className="mx-auto max-w-7xl px-4 py-16"><h2 className="text-3xl font-extrabold">תמחור</h2><p className="mt-2 text-sm text-slate-500">הערכות תמחור ראשוניות שטרם אומתו. גביית תשלום אינה פעילה בגרסה זו.</p>
         <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">{PRICING_PLANS.map((p) => (

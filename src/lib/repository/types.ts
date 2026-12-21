@@ -4,7 +4,7 @@ export type AppState = { properties: Property[]; projects: Project[]; wizard: Wi
 
 export type WizardDraft = {
   step: number; propertyId: string | null; roomIds: string[]; scope: WorkCategory[]; notes: string; photos: ProjectPhoto[];
-  finish: FinishLevel; budgetShekels: number; startDate: string; endDate: string; name: string; analysis?: PhotoAnalysis | null;
+  finish: FinishLevel; budgetShekels: number; startDate: string; endDate: string; name: string; analysis?: PhotoAnalysis | null; condition?: string[];
 };
 
 export type NewProjectInput = Omit<WizardDraft, "step" | "budgetShekels"> & { propertyId: string; budgetAgorot: number };
