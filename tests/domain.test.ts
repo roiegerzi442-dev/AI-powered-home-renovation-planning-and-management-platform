@@ -188,6 +188,13 @@ describe("rule-based assistant", () => {
     const a = answerQuestion("מה מזג האוויר?", proj, prop2);
     expect(a.understood).toBe(false);
   });
+  it("answers payments, invoices, change orders and milestones from project data only", () => {
+    const withData = { ...proj, payments: [{ id: "p1", label: "מקדמה", amountAgorot: 500_000, date: "2026-12-01" }], milestones: [{ id: "m1", title: "איטום", dueDate: "2026-12-30", done: false }], changeOrders: [{ id: "c1", title: "תוספת נקודת חשמל", amountAgorot: 30_000, status: "pending" as const, createdAt: "2026-12-02" }] };
+    expect(answerQuestion("כמה שילמתי עד עכשיו?", withData, prop2).lines[0].text).toContain("5,000");
+    expect(answerQuestion("מה מצב אבני הדרך?", withData, prop2).lines.map((l) => l.text).join(" ")).toContain("איטום");
+    expect(answerQuestion("אילו שינויים יש?", withData, prop2).lines.map((l) => l.text).join(" ")).toContain("ממתינים");
+    expect(answerQuestion("יש חשבוניות?", proj, prop2).understood).toBe(true);
+  });
   it("drafts a waterproofing question", () => {
     expect(answerQuestion("נסח לי שאלה לקבלן לגבי האיטום", proj, prop2).lines[0].text).toContain("בדיקת הצפה");
   });

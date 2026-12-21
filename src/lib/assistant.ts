@@ -1,7 +1,8 @@
 import { boqTotals, generateBoq, itemRange } from "./boq";
 import { compareQuotes, questionsForContractor } from "./quotes";
 import { scenariosFor, selectedQuote } from "./project-finance";
-import { formatILS, formatNumber } from "./money";
+import { formatILS, formatNumber, sum } from "./money";
+import { invoiceTotal, reconcileInvoice } from "./invoice";
 import type { Project, Property } from "./schemas";
 
 /**
@@ -13,7 +14,7 @@ export type AssistantLine = { basis: Basis; text: string };
 export type AssistantAnswer = { lines: AssistantLine[]; understood: boolean };
 
 export const BASIS_LABEL: Record<Basis, string> = { verified: "מנתוני הפרויקט", assumption: "הנחה", suggestion: "הצעה" };
-export const EXAMPLES = ["כמה צפוי לעלות השיפוץ?", 'כמה מ"ר ריצוף נדרשים?', "האם אני צפוי לחרוג מהתקציב?", "מה חסר בהצעות המחיר?", "איך אפשר להוזיל את השיפוץ?", "נסח לי שאלה לקבלן לגבי האיטום", "מה המידות של החדר?"];
+export const EXAMPLES = ["כמה צפוי לעלות השיפוץ?", 'כמה מ"ר ריצוף נדרשים?', "האם אני צפוי לחרוג מהתקציב?", "מה חסר בהצעות המחיר?", "איך אפשר להוזיל את השיפוץ?", "נסח לי שאלה לקבלן לגבי האיטום", "מה המידות של החדר?", "כמה שילמתי עד עכשיו?", "יש חריגות בחשבוניות?", "מה מצב אבני הדרך?"];
 
 const L = (basis: Basis, text: string): AssistantLine => ({ basis, text });
 const has = (q: string, ...words: string[]) => words.some((w) => q.includes(w));
@@ -46,6 +47,46 @@ export function answerQuestion(question: string, project: Project, property?: Pr
     if (f) lines.push(L("verified", `ריצוף רצפה: ${formatNumber(f.quantity)} מ"ר נטו, וכ-${formatNumber(f.materialQuantity ?? f.quantity)} מ"ר לרכישה כולל פחת ${Math.round(f.wastePct * 100)}% (הפחת חל על החומר בלבד).`));
     if (w) lines.push(L("verified", `חיפוי קירות: ${formatNumber(w.quantity)} מ"ר נטו (היקף × גובה פחות פתחים), וכ-${formatNumber(w.materialQuantity ?? w.quantity)} מ"ר לרכישה כולל פחת.`));
     lines.push(L("suggestion", "הכמויות מחושבות ממידות הנכס. לפני הזמנת אריחים כדאי לאשר מידות מול בעל המקצוע."));
+    return { lines, understood: true };
+  }
+
+  if (has(q, "שולם", "שילמתי", "תשלומים", "תשלום", "חשבונית", "חשבוניות", "שינויים", "שינוי בהיקף", "אבני דרך", "אבני הדרך", "אבן דרך", "אבן הדרך", "לוח זמנים")) {
+    const paid = sum(project.payments.map((p) => p.amountAgorot));
+    const approved = project.changeOrders.filter((c) => c.status === "approved"), pending = project.changeOrders.filter((c) => c.status === "pending");
+    if (has(q, "חשבונית", "חשבוניות")) {
+      const saved = project.invoices ?? [];
+      if (!saved.length) lines.push(L("assumption", "לא נשמרו עדיין חשבוניות בפרויקט. אפשר לייבא חשבונית במסך הניהול; היא משפיעה על הכספים רק אחרי אישור."));
+      for (const inv of saved) {
+        lines.push(L("verified", `חשבונית מ-${inv.createdAt.slice(0, 10)}: ${formatILS(invoiceTotal(inv))} כולל מע"מ (${inv.lines.length} שורות).`));
+        if (quote) {
+          const r = reconcileInvoice({ ...inv, contractor: quote.contractorName }, quote, project.changeOrders);
+          if (r.flagged.length) lines.push(L("verified", `חריגות מול החוזה: ${r.flagged.map((l) => l.description).join(", ")} — תוספת לא מאושרת של ${formatILS(r.unapprovedExtra)}.`));
+        }
+      }
+      if (saved.length && quote) lines.push(L("suggestion", "שורה שמסומנת כחריגה או כלא בחוזה: בקשו הסבר בכתב, או אשרו אותה כשינוי בהיקף לפני תשלום."));
+      return { lines, understood: true };
+    }
+    if (has(q, "שינויים", "שינוי בהיקף")) {
+      if (!project.changeOrders.length) lines.push(L("assumption", "אין שינויים בהיקף בפרויקט."));
+      if (approved.length) lines.push(L("verified", `שינויים שאושרו: ${approved.map((c) => `${c.title} (${formatILS(c.amountAgorot)})`).join(", ")}; סך ${formatILS(sum(approved.map((c) => c.amountAgorot)))}.`));
+      if (pending.length) lines.push(L("verified", `ממתינים לאישור: ${pending.map((c) => c.title).join(", ")}. רק שינוי שאושר נכנס לתחזית התקציב.`));
+      return { lines, understood: true };
+    }
+    if (has(q, "אבני דרך", "אבני הדרך", "אבן דרך", "אבן הדרך", "לוח זמנים")) {
+      const open = project.milestones.filter((m) => !m.done).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      if (!project.milestones.length) lines.push(L("assumption", "לא הוגדרו אבני דרך. אפשר להוסיף אותן במסך הניהול."));
+      else {
+        lines.push(L("verified", `${project.milestones.length - open.length} מתוך ${project.milestones.length} אבני דרך הושלמו.`));
+        if (open[0]) lines.push(L("verified", `אבן הדרך הבאה: ${open[0].title}, ליעד ${open[0].dueDate}.`));
+      }
+      return { lines, understood: true };
+    }
+    lines.push(L("verified", `שולם עד כה: ${formatILS(paid)} (${project.payments.length} תשלומים).`));
+    if (quote) {
+      const f = scenariosFor(project, quote);
+      lines.push(L("assumption", `בתרחיש הצפוי העלות הסופית ${formatILS(f.expected.forecastFinal)}, כלומר נותר לשלם כ-${formatILS(Math.max(0, f.expected.forecastFinal - paid))}.`));
+    }
+    lines.push(L("suggestion", "קשרו תשלומים להתקדמות בפועל ולאבני דרך שהושלמו, ואל תשלמו מראש על עבודה שטרם בוצעה."));
     return { lines, understood: true };
   }
 

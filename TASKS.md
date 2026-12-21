@@ -17,7 +17,7 @@
 - 🟡 תהליכי שמירה מרובי טבלאות עדיין דורשים טיפול אטומי. חשבוניות מאושרות נשמרות בפעולה אטומית לאחר החלת 0010.
 ## Phase 3 — Live AI: 🟡 3D view of rooms (three.js, demo illustration); automatic room detection from plan images (OpenCV service `services/floorplan` + `/api/floorplan/detect`, candidates only, needs deploy + env vars; separates spaces joined by openings and flags hallways as "מסדרון" candidates); all other AI features still simulated Design: dark/light theme (CSS-variable tokens, toggle in header, saved in localStorage), 3D home hero on dashboard and landing.
 ## Phase 4 — Contractor marketplace: ✅ נבדק ידנית על מסד חי (הגירות 0001–0010): פרופיל עסקי עם בחירת ערים, פרסום בקשה, התאמה, הודעות ואימות אדמין. בדיקות אוטומטיות מקצה לקצה עדיין חסרות.
-## Phase 5 — Advanced: 🟡 תחזית, שינויים, ניהול אבני דרך והזנת חשבוניות ידנית. חילוץ חשבוניות אוטומטי (כללים, ללא AI): נוסף. חסרים עוזר וצבירת נתוני עסקאות.
+## Phase 5 — Advanced: 🟡 תחזית, שינויים, ניהול אבני דרך והזנת חשבוניות ידנית. חילוץ חשבוניות אוטומטי (כללים, ללא AI): נוסף. העוזר (כללים) עונה גם על תשלומים, חשבוניות, שינויים ואבני דרך. חסרה צבירת נתוני עסקאות.
 - ריהוט, דלתות וחלונות בהדמיית ה-3D (הדגמה, נגזר מהגיאומטריה וסוג החדר; src/lib/furnish.ts)
 - 🟡 מחירון עבודות ארצי (404 פריטים) ומדריך בעלי מקצוע (8,226 רשומות) ב-Supabase: מיגרציות 0007 (סכמה+RLS לקריאה בלבד), 0008 (מחירון), 0009_* (בעלי מקצוע, 5 קבצים); נוצרו מ-RenovAI-National.xlsx ע״י `scripts/build-catalog-seed.py`. האתר (מצב מחובר): מאגר מחירים אמיתי, הוספת פריט מהמחירון לכתב כמויות (מע״מ מופחת, ללא מחיר ≠ אפס), עמוד /professionals. כל הנתונים לא מאומתים ומסומנים כך. בחשבון המחובר המחירון נטען באתר, ומתמחר סעיפים תואמים באשף ובמחשבון. הערכות דמו לפריטים אחרים מסומנות.
 
