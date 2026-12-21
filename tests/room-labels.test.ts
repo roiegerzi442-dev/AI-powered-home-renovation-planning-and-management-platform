@@ -39,4 +39,11 @@ describe("room label matching", () => {
     expect(r.candidates.map((c) => c.name)).toEqual(["חדר שינה 1", "חדר שינה 2", "מטבח", "חדר 4 (מועמד)"]);
     expect(r.candidates[2].type).toBe("kitchen");
   });
+  it("prefers the label near the room's centre over a neighbour's label that falls inside a merged polygon", () => {
+    // Open-plan polygon: GREAT RM near its middle, MASTER (a different room's label) near its left edge.
+    const big = { name: "חדר 3", type: "other" as const, polygon: [{ x: 0.2, y: 0.4 }, { x: 0.7, y: 0.4 }, { x: 0.7, y: 0.9 }, { x: 0.2, y: 0.9 }] };
+    const master = { name: "חדר 2", type: "other" as const, polygon: [{ x: 0.05, y: 0.45 }, { x: 0.25, y: 0.45 }, { x: 0.25, y: 0.7 }, { x: 0.05, y: 0.7 }] };
+    const r = labelCandidates([big, master], [{ text: "GREAT RM.", cx: 0.45, cy: 0.65 }, { text: "MASTER SUITE", cx: 0.22, cy: 0.55 }]);
+    expect(r.candidates.map((c) => c.name)).toEqual(["סלון", "חדר שינה"]);
+  });
 });
