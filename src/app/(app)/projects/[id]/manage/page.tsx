@@ -6,7 +6,7 @@ import { useProject } from "@/lib/hooks/use-project";
 import { Badge, Button, Card, CardTitle, Field, Input, Notice, Select, Stat, TableWrap, Td, Textarea, Th } from "@/components/ui";
 import { formatILS, ils, sum } from "@/lib/money";
 import { invoiceTotal, reconcileInvoice, type InvoiceLine, type SavedInvoice } from "@/lib/invoice";
-import { parseQuoteDocument } from "@/lib/extract/quote-parser";
+import { matchInvoiceToQuote, parseInvoiceDocument, vendorMismatchWarning } from "@/lib/extract/invoice-parser";
 import { DocumentImport } from "@/components/document-import";
 import { saveProjectInvoice } from "@/lib/repository/cloud";
 import { getSupabase } from "@/lib/supabase/client";
@@ -28,6 +28,17 @@ export default function ManagePage({ params }: { params: Promise<{ id: string }>
   const [invWarn, setInvWarn] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [milestone, setMilestone] = useState({ id: "", title: "", dueDate: "" });
+  const [invMeta, setInvMeta] = useState<{ number: string | null; date: string | null; vendor: string | null } | null>(null);
+  function parseInvoiceText(text: string) {
+    if (!quote || !text.trim()) return;
+    const p = parseInvoiceDocument(text);
+    const mismatch = vendorMismatchWarning(p.vendor, quote.contractorName);
+    setInvWarn(mismatch ? [mismatch, ...p.warnings] : p.warnings);
+    setInvMeta({ number: p.invoiceNumber, date: p.invoiceDate, vendor: p.vendor });
+    if (p.vat !== "unspecified") setInv((cur) => ({ ...cur, vatIncl: p.vat === "included" }));
+    setLines(matchInvoiceToQuote(p.items, quote).map((i) => ({ description: i.description, boqKey: i.boqKey, amountAgorot: i.totalAgorot })));
+    setConfirmed(false); setInvoiceId(null);
+  }
   function clearInvoice() {
     setLines([]);
     setInvoiceId(null);
@@ -107,9 +118,10 @@ export default function ManagePage({ params }: { params: Promise<{ id: string }>
       </div>
       <Card><CardTitle>חשבוניות והתאמה לחוזה</CardTitle>
         <Notice tone="info" className="mb-3">אפשר לייבא חשבונית מ-PDF/תמונה/טקסט — הפענוח מבוסס כללים (לא AI) ותמיד מוצג לבדיקה. חשבונית שלא אושרה אינה משפיעה על הרשומות הכספיות.</Notice>
-        <div className="mb-4 space-y-2"><DocumentImport onText={setInvText} label="ייבוא חשבונית (PDF או תמונה)" />
+        <div className="mb-4 space-y-2"><DocumentImport onText={(t) => { setInvText(t); parseInvoiceText(t); }} label="ייבוא חשבונית (PDF או תמונה)" />
           <Textarea aria-label="טקסט החשבונית" placeholder={"הדביקו כאן את טקסט החשבונית, שורה לכל סעיף: תיאור – סכום"} value={invText} onChange={(e) => setInvText(e.target.value)} />
-          <Button variant="secondary" disabled={!invText.trim() || !quote} onClick={() => { const p = parseQuoteDocument(invText); setInvWarn(p.warnings); if (p.vat !== "unspecified") setInv({ ...inv, vatIncl: p.vat === "included" }); setLines(p.items.map((i) => ({ description: i.description, boqKey: i.boqKey && quote?.items.some((q) => q.boqKey === i.boqKey) ? i.boqKey : null, amountAgorot: i.totalAgorot }))); setConfirmed(false); }}>פענוח לשורות</Button>
+          <Button variant="secondary" disabled={!invText.trim() || !quote} onClick={() => parseInvoiceText(invText)}>פענוח לשורות</Button>
+          {invMeta && <p className="text-xs text-slate-500">זוהה (לבדיקה): חשבונית {invMeta.number ?? "—"} · תאריך {invMeta.date ?? "—"} · ספק {invMeta.vendor ?? "—"}</p>}
           {invWarn.length > 0 && <ul className="list-disc space-y-1 ps-5 text-xs text-orange-900">{invWarn.map((w) => <li key={w}>{w}</li>)}</ul>}</div>
         <div className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_130px_auto]">
           <Field label="סעיף בחוזה" htmlFor="i-k"><Select id="i-k" value={inv.key} onChange={(e) => { const it = quote?.items.find((x) => x.boqKey === e.target.value); setInv({ ...inv, key: e.target.value, desc: it?.description ?? inv.desc }); }}><option value="">— סעיף חדש (לא בחוזה) —</option>{quote?.items.map((i) => <option key={i.id} value={i.boqKey ?? ""}>{i.description}</option>)}</Select></Field>
