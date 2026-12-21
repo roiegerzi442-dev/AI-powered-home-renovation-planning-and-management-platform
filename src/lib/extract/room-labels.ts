@@ -22,9 +22,10 @@ const DEFS: Def[] = [
   { type: "balcony", name: "מרפסת", words: ["מרפסת", "מרפסת שירות", "גינה", "חצר", "balcony", "terrace", "patio", "deck", "porch", "garden"] },
   { type: "other", name: "ממ\"ד", words: ["ממד", "מרחב מוגן", "safe room", "mamad", "shelter"] },
   { type: "other", name: "מוסך", words: ["מוסך", "חניה", "חנייה", "garage", "parking", "carport"] },
-  { type: "other", name: "מחסן", words: ["מחסן", "אחסון", "storage", "store room", "storeroom", "closet", "pantry", "utility"] },
+  { type: "other", name: "מחסן", words: ["מחסן", "אחסון", "storage", "store room", "storeroom", "closet", "utility"] },
+  { type: "other", name: "מזווה", words: ["מזווה", "pantry"] },
   { type: "other", name: "חדר כביסה", words: ["כביסה", "laundry", "washing"] },
-  { type: "other", name: "חדר ארונות", words: ["חדר ארונות", "walk-in", "walk in", "dressing", "wardrobe"] },
+  { type: "other", name: "חדר ארונות", words: ["חדר ארונות", "wic", "w.i.c", "walk-in", "walk in", "dressing", "wardrobe"] },
 ];
 
 const norm = (s: string) => s.toLowerCase().replace(/[\u0591-\u05c7]/g, "").replace(/[״“”"׳'’`]/g, "").replace(/[^\u05d0-\u05eaa-z0-9\s-]/g, " ").replace(/\s+/g, " ").trim();
