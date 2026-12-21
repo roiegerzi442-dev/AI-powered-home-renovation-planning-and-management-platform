@@ -14,6 +14,15 @@ describe("room label matching", () => {
     expect(matchRoomText("3.20")).toBeNull();
     expect(matchRoomText("xqzv")).toBeNull();
     expect(matchRoomText("bed")?.def.type).toBe("bedroom");
+    expect(matchRoomText("DINING")?.def.name).toBe("פינת אוכל");
+    expect(matchRoomText("GREAT RM.")?.def.type).toBe("living");
+    expect(matchRoomText("BDRM. #2")?.def.type).toBe("bedroom");
+    expect(matchRoomText("MASTER SUITE")?.def.type).toBe("bedroom");
+    expect(matchRoomText("GARAGE 23'6 X 23'")?.def.name).toBe("מוסך");
+    expect(matchRoomText("WIC")?.def.name).toBe("חדר ארונות");
+    expect(matchRoomText("PANTRY")?.def.name).toBe("מזווה");
+    expect(matchRoomText("MAIN LEVEL FLOOR PLAN")).toBeNull();
+    expect(matchRoomText("Total Area = 1350 sq ft")).toBeNull();
   });
   it("merges adjacent words into phrases (Hebrew right-to-left)", () => {
     const ps = groupPhrases([{ text: "שינה", x0: 100, y0: 100, x1: 160, y1: 120 }, { text: "חדר", x0: 170, y0: 100, x1: 210, y1: 120 }], 1000, 1000);

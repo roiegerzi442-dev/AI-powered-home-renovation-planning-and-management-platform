@@ -14,17 +14,19 @@ type Def = { type: RoomType; name: string; words: string[] };
 const DEFS: Def[] = [
   { type: "toilet", name: "שירותים", words: ["שירותים", "שרותים", "שירותי אורחים", "wc", "toilet", "powder room", "lavatory", "restroom"] },
   { type: "bathroom", name: "חדר רחצה", words: ["חדר רחצה", "רחצה", "אמבטיה", "אמבט", "מקלחת", "מקלחון", "חדר אמבטיה", "bathroom", "bath", "shower", "ensuite", "en-suite"] },
-  { type: "kitchen", name: "מטבח", words: ["מטבח", "מטבחון", "kitchen", "kitchenette", "kit"] },
-  { type: "living", name: "סלון", words: ["סלון", "חדר מגורים", "מגורים", "פינת אוכל", "אוכל", "living room", "living", "salon", "lounge", "dining", "family room"] },
-  { type: "bedroom", name: "חדר שינה", words: ["חדר שינה", "חדר הורים", "הורים", "חדר ילדים", "ילדים", "שינה", "bedroom", "bed room", "master", "bed", "kids room", "guest room"] },
+  { type: "kitchen", name: "מטבח", words: ["מטבח", "מטבחון", "kitchen", "kitchenette", "kit", "kitch", "itchen", "chen"] },
+  { type: "living", name: "פינת אוכל", words: ["פינת אוכל", "חדר אוכל", "אוכל", "dining room", "dining", "din"] },
+  { type: "living", name: "סלון", words: ["סלון", "חדר מגורים", "מגורים", "living room", "living", "salon", "lounge", "family room", "great room", "great rm", "great", "liv", "fam"] },
+  { type: "bedroom", name: "חדר שינה", words: ["חדר שינה", "חדר הורים", "הורים", "חדר ילדים", "ילדים", "שינה", "bedroom", "bed room", "bdrm", "master suite", "master", "suite", "mbr", "br", "bed", "kids room", "guest room"] },
   { type: "office", name: "חדר עבודה", words: ["חדר עבודה", "משרד", "עבודה", "office", "study", "home office"] },
   { type: "hallway", name: "מסדרון", words: ["מסדרון", "פרוזדור", "כניסה", "לובי", "hallway", "hall", "corridor", "entrance", "entry", "lobby", "foyer"] },
   { type: "balcony", name: "מרפסת", words: ["מרפסת", "מרפסת שירות", "גינה", "חצר", "balcony", "terrace", "patio", "deck", "porch", "garden"] },
   { type: "other", name: "ממ\"ד", words: ["ממד", "מרחב מוגן", "safe room", "mamad", "shelter"] },
   { type: "other", name: "מוסך", words: ["מוסך", "חניה", "חנייה", "garage", "parking", "carport"] },
-  { type: "other", name: "מחסן", words: ["מחסן", "אחסון", "storage", "store room", "storeroom", "closet", "pantry", "utility"] },
+  { type: "other", name: "מחסן", words: ["מחסן", "אחסון", "storage", "store room", "storeroom", "closet", "utility"] },
+  { type: "other", name: "מזווה", words: ["מזווה", "pantry", "antry"] },
   { type: "other", name: "חדר כביסה", words: ["כביסה", "laundry", "washing"] },
-  { type: "other", name: "חדר ארונות", words: ["חדר ארונות", "walk-in", "walk in", "dressing", "wardrobe"] },
+  { type: "other", name: "חדר ארונות", words: ["חדר ארונות", "wic", "w.i.c", "walk-in", "walk in", "dressing", "wardrobe"] },
 ];
 
 const norm = (s: string) => s.toLowerCase().replace(/[\u0591-\u05c7]/g, "").replace(/[״“”"׳'’`]/g, "").replace(/[^\u05d0-\u05eaa-z0-9\s-]/g, " ").replace(/\s+/g, " ").trim();
