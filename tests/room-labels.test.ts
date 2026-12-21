@@ -14,6 +14,11 @@ describe("room label matching", () => {
     expect(matchRoomText("3.20")).toBeNull();
     expect(matchRoomText("xqzv")).toBeNull();
     expect(matchRoomText("bed")?.def.type).toBe("bedroom");
+    expect(matchRoomText("DINING")?.def.name).toBe("פינת אוכל");
+    expect(matchRoomText("GREAT RM.")?.def.type).toBe("living");
+    expect(matchRoomText("BDRM. #2")?.def.type).toBe("bedroom");
+    expect(matchRoomText("MASTER SUITE")?.def.type).toBe("bedroom");
+    expect(matchRoomText("GARAGE 23'6 X 23'")?.def.name).toBe("מוסך");
     expect(matchRoomText("WIC")?.def.name).toBe("חדר ארונות");
     expect(matchRoomText("PANTRY")?.def.name).toBe("מזווה");
     expect(matchRoomText("MAIN LEVEL FLOOR PLAN")).toBeNull();
