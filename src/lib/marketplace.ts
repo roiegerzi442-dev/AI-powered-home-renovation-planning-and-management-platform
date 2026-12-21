@@ -18,9 +18,16 @@ export async function getContractor(sb: SupabaseClient, uid: string): Promise<Co
   return data ? { ...data, service_areas: data.service_areas ?? [], specialties: (data.contractor_specialties ?? []).map((s: any) => s.category) } : null;
 }
 
-export async function saveContractor(sb: SupabaseClient, uid: string, p: { business_name: string; description: string; experience_years: number | null; service_areas: string[]; specialties: string[] }, exists: boolean) {
+export async function saveContractor(sb: SupabaseClient, uid: string, p: { business_name: string; description: string; experience_years: number | null; service_areas: string[]; specialties: string[] }, _exists?: boolean) {
   const row = { business_name: p.business_name, description: p.description || null, experience_years: p.experience_years, service_areas: p.service_areas };
-  fail("שמירת פרופיל", exists ? (await sb.from("contractors").update(row).eq("id", uid)).error : (await sb.from("contractors").insert({ id: uid, ...row })).error);
+  // Update first; insert only if no row exists. A duplicate-key on insert means the row already exists (double click / stale state) → update.
+  const upd = await sb.from("contractors").update(row).eq("id", uid).select("id");
+  fail("שמירת פרופיל", upd.error);
+  if (!upd.data?.length) {
+    const ins = await sb.from("contractors").insert({ id: uid, ...row });
+    if (ins.error?.code === "23505") fail("שמירת פרופיל", (await sb.from("contractors").update(row).eq("id", uid)).error);
+    else fail("שמירת פרופיל", ins.error);
+  }
   fail("עדכון תחומים", (await sb.from("contractor_specialties").delete().eq("contractor_id", uid)).error);
   if (p.specialties.length) fail("שמירת תחומים", (await sb.from("contractor_specialties").insert(p.specialties.map((category) => ({ contractor_id: uid, category })))).error);
 }

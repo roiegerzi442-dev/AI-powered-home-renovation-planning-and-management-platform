@@ -1,4 +1,5 @@
 "use client";
+import { ALL_CITIES } from "@/lib/cities";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { propertyFormSchema, type PropertyForm } from "@/lib/schemas";
@@ -17,7 +18,7 @@ export function PropertyFormView({ defaults, submitLabel, onSubmit }: { defaults
       <Field label="שם הנכס" error={errors.name?.message} htmlFor="p-name"><Input id="p-name" {...register("name")} placeholder="למשל: דירה ברחוב הרצל" /></Field>
       <Field label="סוג נכס" htmlFor="p-type"><Select id="p-type" {...register("type")}>{TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
       <Field label="כתובת" error={errors.address?.message} htmlFor="p-addr"><Input id="p-addr" {...register("address")} /></Field>
-      <Field label="עיר" error={errors.city?.message} htmlFor="p-city"><Input id="p-city" {...register("city")} /></Field>
+      <Field label="עיר" error={errors.city?.message} htmlFor="p-city"><Input id="p-city" list="city-list" {...register("city")} /><datalist id="city-list">{ALL_CITIES.map((c) => <option key={c} value={c} />)}</datalist></Field>
       <Field label="קומה" error={errors.floor?.message} htmlFor="p-floor"><Input id="p-floor" type="number" {...register("floor", num)} /></Field>
       <Field label={'שטח כולל (מ"ר)'} error={errors.totalAreaSqm?.message} htmlFor="p-area"><Input id="p-area" type="number" step="0.1" {...register("totalAreaSqm", num)} /></Field>
       <Field label="מספר חדרים" error={errors.roomsCount?.message} htmlFor="p-rooms"><Input id="p-rooms" type="number" step="0.5" {...register("roomsCount", num)} /></Field>
