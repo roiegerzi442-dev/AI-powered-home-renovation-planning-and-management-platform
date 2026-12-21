@@ -1,4 +1,6 @@
 "use client";
+import { readPlanLabels } from "@/lib/extract/plan-text";
+import { labelCandidates } from "@/lib/extract/room-labels";
 import Link from "next/link";
 import { use, useState } from "react";
 import { Box, FileUp, ListChecks, Map, Plus, ScanLine, Trash2 } from "lucide-react";
@@ -46,9 +48,15 @@ export default function PropertyPage({ params }: { params: Promise<{ id: string 
       const a = await getAIProvider().analyzeFloorPlan({ file: blob, fileName: pl.fileName ?? "plan", widthM: pl.widthM });
       if (!a.candidates.length) { setMsg({ tone: "warning", text: "לא זוהו חדרים בתכנית. נסו תמונה חדה יותר עם קווי קירות כהים, או סרטטו ידנית." }); return; }
       if (Math.abs(a.heightM - pl.heightM) / pl.heightM > 0.03) run((r) => r.setPlan(id, { ...pl, heightM: a.heightM }));
-      const added = a.candidates.map((c) => run((r) => r.addRoom(id, { name: c.name, type: c.type, polygon: c.polygon, ceilingHeightM: property!.defaultCeilingHeightM, verification: "ai_candidate" })));
+      // Optional, best-effort: read Hebrew/English labels (kitchen, מטבח, garage…) and name rooms by the text inside them.
+      let cands = a.candidates, named = 0;
+      try {
+        const phrases = await readPlanLabels(blob, (m) => setMsg({ tone: "warning", text: m }));
+        const l = labelCandidates(cands, phrases); cands = l.candidates; named = l.named;
+      } catch { /* OCR unavailable → keep placeholder names */ }
+      const added = cands.map((c) => run((r) => r.addRoom(id, { name: c.name, type: c.type, polygon: c.polygon, ceilingHeightM: property!.defaultCeilingHeightM, verification: "ai_candidate" })));
       setSel(added.slice(0, 1).map((r) => r.id));
-      setMsg({ tone: "warning", text: `זוהו ${a.candidates.length} חללים מועמדים${a.candidates.some((c) => c.type === "hallway") ? ` (כולל ${a.candidates.filter((c) => c.type === "hallway").length} חלל מעבר)` : ""}${a.skipped ? ` (${a.skipped} צורות נדחו)` : ""}. ${a.disclaimer}` });
+      setMsg({ tone: "warning", text: `זוהו ${a.candidates.length} חללים מועמדים${named ? `, ${named} קיבלו שם מהטקסט בתכנית (יש לוודא)` : ""}${a.candidates.some((c) => c.type === "hallway") ? ` (כולל ${a.candidates.filter((c) => c.type === "hallway").length} חלל מעבר)` : ""}${a.skipped ? ` (${a.skipped} צורות נדחו)` : ""}. ${a.disclaimer}` });
     } catch (e) { setMsg({ tone: "danger", text: (e as Error).message }); }
     finally { setDetecting(false); }
   }
