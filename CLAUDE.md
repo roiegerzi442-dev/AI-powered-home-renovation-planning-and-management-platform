@@ -7,7 +7,7 @@ Hebrew/RTL AI-assisted renovation planning SaaS (Israel). Slogan: "משפצים 
 - `src/lib/*` — **pure, deterministic domain logic** (money, geometry, BOQ, quotes, forecast, invoices, calculator). No React, no I/O. Fully unit-tested. All arithmetic lives here; AI never does arithmetic.
 - `src/lib/schemas.ts` — Zod schemas = single source of truth for types, shared by UI and server.
 - `src/lib/repository/` — `DataRepository` interface. `DemoRepository` (localStorage) is implemented. Supabase repository is Phase 2 (not implemented); UI depends only on the interface/store.
-- `src/lib/ai/` — `AIProvider` abstraction. `DemoAIProvider` is the only implementation; every output is labelled simulated. Live Anthropic calls must be server-side only (Phase 3).
+- **No live AI.** Decision: no external AI API for now. Free layer instead: `src/lib/extract/` (pdf.js + Tesseract.js OCR run in the browser; deterministic Hebrew quote/invoice parser), `src/lib/condition.ts` (manual existing-condition checklist), `src/lib/assistant.ts` (rule-based Q&A). `src/lib/ai/` is legacy. If AI is added later it must be server-side only, Zod-validated, rate-limited, and produce candidates the user approves.
 - `src/components/` — UI. `src/app/` — routes (`(marketing)`, `(auth)`, `(app)` groups).
 - `supabase/migrations/` — SQL schema + RLS (Phase 2; not yet verified against a live database).
 

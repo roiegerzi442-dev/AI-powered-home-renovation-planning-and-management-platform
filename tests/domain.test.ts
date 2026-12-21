@@ -125,3 +125,70 @@ describe("calculator", () => {
     expect(a.levels.standard.mid).toBeGreaterThan(b.levels.standard.mid); expect(b.budgetStatus).toBe("over");
   });
 });
+
+import { amountsInLine, parseQuoteDocument } from "@/lib/extract/quote-parser";
+describe("quote text parser (deterministic, not AI)", () => {
+  const DOC = `הצעת מחיר – שיפוץ חדר רחצה
+פירוק ריצוף וחיפוי קיים – 2,500 ₪
+איטום רצפה וקירות כולל בדיקת הצפה  3,200
+אינסטלציה: 4,300 ש"ח
+ריצוף 6 מ"ר פורצלן 60x60 - 3,900
+חיפוי קירות 25 מ"ר   6,800
+כלים סניטריים (אסלה, כיור, סוללות) 6,200
+סה"כ 26,900 ש"ח לפני מע"מ
+אחריות 3 שנים על העבודה
+משך העבודה: 18 ימי עבודה
+תנאי תשלום: 20% מקדמה, 60% לפי אבני דרך, 20% בסיום
+תוקף ההצעה עד 15/01/2027
+לא כולל פינוי פסולת`;
+  it("ignores quantities/units when reading prices", () => {
+    expect(amountsInLine("ריצוף 6 מ\"ר פורצלן - 3,900")).toEqual([390000]);
+    expect(amountsInLine("אחריות 36 חודשים")).toEqual([]);
+    expect(amountsInLine("מע\"מ 18% 4,842")).toEqual([484200]);
+  });
+  it("extracts items, keys, totals and terms", () => {
+    const p = parseQuoteDocument(DOC);
+    expect(p.items.map((i) => i.boqKey)).toEqual(["demolition", "waterproofing", "plumbing", "floor_tiling", "wall_tiling", "fixtures"]);
+    expect(p.items.map((i) => i.totalAgorot / 100)).toEqual([2500, 3200, 4300, 3900, 6800, 6200]);
+    expect(p.statedTotalAgorot).toBe(2690000);
+    expect(p.vat).toBe("excluded");
+    expect(p.warrantyMonths).toBe(36);
+    expect(p.durationDays).toBe(18);
+    expect(p.paymentTerms).toContain("20% מקדמה");
+    expect(p.validUntil).toBe("2027-01-15");
+    expect(p.exclusions.join(" ")).toContain("פינוי פסולת");
+    expect(p.warnings.join(" ")).not.toContain("שונה מהסה");
+  });
+  it("warns when stated total does not match, and flags VAT-inclusive totals", () => {
+    expect(parseQuoteDocument("ריצוף 1,000\nאיטום 1,000\nסה\"כ 5,000").warnings.join(" ")).toContain("שונה מהסה");
+    const w = parseQuoteDocument("ריצוף 10,000\nסה\"כ 11,800");
+    expect(w.vat).toBe("excluded");
+    expect(w.warnings.join(" ")).toContain("במע");
+  });
+  it("returns no items and a warning for empty input", () => {
+    const p = parseQuoteDocument("שלום, תודה על הפנייה");
+    expect(p.items).toHaveLength(0); expect(p.warnings.length).toBeGreaterThan(0);
+  });
+});
+
+import { answerQuestion } from "@/lib/assistant";
+describe("rule-based assistant", () => {
+  const prop2 = createDemoProperty(), proj = createDemoProject(prop2);
+  it("answers tile quantity from the BOQ incl. waste on materials only", () => {
+    const a = answerQuestion('כמה מ"ר ריצוף נדרשים?', proj, prop2);
+    expect(a.understood).toBe(true);
+    expect(a.lines.map((l) => l.text).join(" ")).toContain("6 מ\"ר נטו");
+    expect(a.lines.some((l) => l.text.includes("6.6"))).toBe(true);
+  });
+  it("tags lines by basis and flags missing work per quote", () => {
+    const a = answerQuestion("מה חסר בהצעות המחיר?", proj, prop2);
+    expect(a.lines.some((l) => l.basis === "verified" && l.text.includes("איטום"))).toBe(true);
+  });
+  it("is honest when it does not understand", () => {
+    const a = answerQuestion("מה מזג האוויר?", proj, prop2);
+    expect(a.understood).toBe(false);
+  });
+  it("drafts a waterproofing question", () => {
+    expect(answerQuestion("נסח לי שאלה לקבלן לגבי האיטום", proj, prop2).lines[0].text).toContain("בדיקת הצפה");
+  });
+});

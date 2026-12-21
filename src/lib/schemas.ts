@@ -106,4 +106,4 @@ export type Project = {
   quotes: Quote[]; selectedQuoteId: string | null; assumptions: Assumptions; changeOrders: ChangeOrder[]; payments: Payment[]; milestones: Milestone[]; invoices?: SavedInvoice[];
   status: "draft" | "planning" | "quotes" | "active" | "done"; createdAt: string; isDemoSample?: boolean;
 };
-export type PhotoAnalysis = { simulated: true; model: string; observations: { text: string; confidence: "high" | "medium" | "low" }[]; needsProfessionalInspection: string[]; disclaimer: string };
+export type PhotoAnalysis = { simulated: boolean; model: string; observations: { text: string; confidence: "high" | "medium" | "low" }[]; needsProfessionalInspection: string[]; disclaimer: string };

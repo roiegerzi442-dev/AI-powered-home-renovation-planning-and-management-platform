@@ -4,8 +4,8 @@ test("primary renovation journey (demo)", async ({ page }) => {
   // Open demo
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "שיפוץ הבית מתחיל בהחלטה חכמה" })).toBeVisible();
-  await page.getByTestId("cta-demo").click();
-  await expect(page.getByTestId("demo-badge")).toBeVisible();
+  await page.getByTestId("cta-demo").click({ force: true }); // the hero 3D scene keeps animating, so Playwright never sees the button as "stable"
+  await expect(page.getByTestId("demo-badge")).toBeVisible({ timeout: 30000 }); // dashboard now renders a WebGL 3D hero; software rendering in CI is slow
 
   // Select property
   await page.getByRole("link", { name: "הנכסים שלי" }).first().click();
@@ -42,9 +42,10 @@ test("primary renovation journey (demo)", async ({ page }) => {
   await page.getByTestId("upload-inspiration").setInputFiles({ name: "x.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });
   await page.getByTestId("wizard-next").click();
 
-  // AI analysis (simulated, labelled)
-  await page.getByTestId("run-analysis").click();
-  await expect(page.getByTestId("analysis-result")).toContainText("מדומה");
+  // Existing-condition checklist (rule-based, no AI)
+  await page.getByLabel("סימני רטיבות, עובש או כתמי מים").check();
+  await expect(page.getByTestId("analysis-result")).toContainText("ללא AI");
+  await expect(page.getByTestId("analysis-result")).toContainText("איטום");
   await page.getByTestId("wizard-next").click();
 
   // Budget
@@ -98,6 +99,35 @@ test("calculator validates input and shows demo disclaimer", async ({ page }) =>
   await page.getByLabel("שטח (מ\"ר)").fill("6");
   await page.getByTestId("calc-submit").click();
   await expect(page.getByTestId("calc-result")).toBeVisible();
+});
+
+test("quote import from a PDF (on-device text extraction) → candidate for review", async ({ page }) => {
+  const stream = "BT /F1 14 Tf 50 700 Td (Waterproofing floor 3,000) Tj 0 -30 Td (Tiling work 4,200) Tj 0 -30 Td (Total 7,200) Tj ET";
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let pdf = "%PDF-1.4\n"; const offs: number[] = [];
+  objs.forEach((o, i) => { offs.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  await page.goto("/projects");
+  await page.getByTestId("project-card").first().click();
+  await page.getByRole("navigation", { name: "מסכי פרויקט" }).getByRole("link", { name: "הצעות מחיר" }).click();
+  await page.getByTestId("doc-import").setInputFiles({ name: "quote.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf) });
+  await expect(page.getByLabel("טקסט ההצעה")).toHaveValue(/Waterproofing/, { timeout: 30000 });
+  await page.getByLabel("שם הקבלן").fill("קבלן מייבוא");
+  await page.getByRole("button", { name: "פענוח" }).click();
+  await expect(page.getByText("מועמד לבדיקה")).toBeVisible();
+  await expect(page.locator("li", { hasText: "Waterproofing floor" })).toBeVisible();
+});
+
+test("rule-based assistant answers from project data", async ({ page }) => {
+  await page.goto("/assistant");
+  await page.getByRole("button", { name: 'כמה מ"ר ריצוף נדרשים?' }).click();
+  await expect(page.getByTestId("assistant-log")).toContainText("6.6");
+  await expect(page.getByTestId("assistant-log")).toContainText("מנתוני הפרויקט");
 });
 
 test("theme toggle switches dark/light and remembers the choice", async ({ page }) => {

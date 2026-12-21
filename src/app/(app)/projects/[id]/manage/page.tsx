@@ -3,9 +3,11 @@ import { use, useState } from "react";
 import { Check, X } from "lucide-react";
 import { useStore } from "@/components/store";
 import { useProject } from "@/lib/hooks/use-project";
-import { Badge, Button, Card, CardTitle, Field, Input, Notice, Select, Stat, TableWrap, Td, Th } from "@/components/ui";
+import { Badge, Button, Card, CardTitle, Field, Input, Notice, Select, Stat, TableWrap, Td, Textarea, Th } from "@/components/ui";
 import { formatILS, ils, sum } from "@/lib/money";
 import { invoiceTotal, reconcileInvoice, type InvoiceLine, type SavedInvoice } from "@/lib/invoice";
+import { parseQuoteDocument } from "@/lib/extract/quote-parser";
+import { DocumentImport } from "@/components/document-import";
 import { saveProjectInvoice } from "@/lib/repository/cloud";
 import { getSupabase } from "@/lib/supabase/client";
 import { scenariosFor, selectedQuote } from "@/lib/project-finance";
@@ -22,6 +24,8 @@ export default function ManagePage({ params }: { params: Promise<{ id: string }>
   const [lines, setLines] = useState<InvoiceLine[]>([]);
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [invText, setInvText] = useState("");
+  const [invWarn, setInvWarn] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [milestone, setMilestone] = useState({ id: "", title: "", dueDate: "" });
   function clearInvoice() {
@@ -102,7 +106,11 @@ export default function ManagePage({ params }: { params: Promise<{ id: string }>
           <p className="mt-2 text-xs text-slate-500">רק שינויים שאושרו נכנסים לתחזית התקציב.</p></Card>
       </div>
       <Card><CardTitle>חשבוניות והתאמה לחוזה</CardTitle>
-        <Notice tone="info" className="mb-3">פענוח חשבונית אוטומטי (AI) יתווסף בשלב 5. כרגע מזינים שורות ידנית; חשבונית לא מאושרת אינה משפיעה על הרשומות הכספיות.</Notice>
+        <Notice tone="info" className="mb-3">אפשר לייבא חשבונית מ-PDF/תמונה/טקסט — הפענוח מבוסס כללים (לא AI) ותמיד מוצג לבדיקה. חשבונית שלא אושרה אינה משפיעה על הרשומות הכספיות.</Notice>
+        <div className="mb-4 space-y-2"><DocumentImport onText={setInvText} label="ייבוא חשבונית (PDF או תמונה)" />
+          <Textarea aria-label="טקסט החשבונית" placeholder={"הדביקו כאן את טקסט החשבונית, שורה לכל סעיף: תיאור – סכום"} value={invText} onChange={(e) => setInvText(e.target.value)} />
+          <Button variant="secondary" disabled={!invText.trim() || !quote} onClick={() => { const p = parseQuoteDocument(invText); setInvWarn(p.warnings); if (p.vat !== "unspecified") setInv({ ...inv, vatIncl: p.vat === "included" }); setLines(p.items.map((i) => ({ description: i.description, boqKey: i.boqKey && quote?.items.some((q) => q.boqKey === i.boqKey) ? i.boqKey : null, amountAgorot: i.totalAgorot }))); setConfirmed(false); }}>פענוח לשורות</Button>
+          {invWarn.length > 0 && <ul className="list-disc space-y-1 ps-5 text-xs text-orange-900">{invWarn.map((w) => <li key={w}>{w}</li>)}</ul>}</div>
         <div className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_130px_auto]">
           <Field label="סעיף בחוזה" htmlFor="i-k"><Select id="i-k" value={inv.key} onChange={(e) => { const it = quote?.items.find((x) => x.boqKey === e.target.value); setInv({ ...inv, key: e.target.value, desc: it?.description ?? inv.desc }); }}><option value="">— סעיף חדש (לא בחוזה) —</option>{quote?.items.map((i) => <option key={i.id} value={i.boqKey ?? ""}>{i.description}</option>)}</Select></Field>
           <Field label="תיאור" htmlFor="i-d"><Input id="i-d" value={inv.desc} onChange={(e) => setInv({ ...inv, desc: e.target.value })} /></Field>

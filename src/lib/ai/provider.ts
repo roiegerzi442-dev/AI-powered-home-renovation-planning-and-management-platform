@@ -26,31 +26,14 @@ export class NotAvailableInDemo extends Error {
   constructor(feature: string) { super(`${feature}: זמין רק עם חיבור AI חי (שלב 3). במצב הדגמה אין ניתוח אמיתי.`); }
 }
 
-const KEYWORDS: [RegExp, string, string][] = [
-  [/הריסה|פירוק/, "demolition", "הריסה ופירוק"], [/פינוי|פסולת|מכולה/, "waste_removal", "פינוי פסולת"], [/איטום/, "waterproofing", "איטום"],
-  [/אינסטלציה|צנרת/, "plumbing", "אינסטלציה"], [/חשמל/, "electrical", "חשמל"], [/ריצוף/, "floor_tiling", "ריצוף"], [/חיפוי|קרמיקה/, "wall_tiling", "חיפוי קירות"],
-  [/כלים|סניטרי|אסלה|מקלחון/, "fixtures", "כלים סניטריים"], [/ארון|נגרות/, "vanity", "ארון אמבטיה"], [/צבע|טיח|תקרה/, "ceiling_paint", "טיח וצבע"],
-];
-const parseAmount = (s: string): number | null => {
-  const m = s.replace(/[,\s]/g, "").match(/(\d{3,7})(?:\.(\d{1,2}))?/);
-  return m ? Math.round(parseFloat(`${m[1]}.${m[2] ?? "0"}`) * 100) : null;
-};
+import { parseQuoteDocument } from "../extract/quote-parser";
 
 export const parsedQuoteSchema = z.object({ items: z.array(z.object({ description: z.string(), boqKey: z.string().nullable(), totalAgorot: z.number().int().positive() })).min(1), vat: z.enum(["included", "excluded", "unspecified"]) });
 
-/** Heuristic text parser (NOT AI): one "description – amount" per line. Result is a candidate the user must review. */
+/** Kept for compatibility: deterministic text parsing (NOT AI). See extract/quote-parser.ts. */
 export function parseQuoteText(text: string): z.infer<typeof parsedQuoteSchema> {
-  const vat: "included" | "excluded" | "unspecified" = /(לא\s+כולל|ללא|\+)\s*מע["״]?מ/.test(text) ? "excluded" : /כולל\s*מע["״]?מ/.test(text) ? "included" : "unspecified";
-  const items: { description: string; boqKey: string | null; totalAgorot: number }[] = [];
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line || /סה["״]כ|סך הכל|מע["״]מ|total/i.test(line)) continue;
-    const amt = parseAmount(line);
-    if (!amt) continue;
-    const kw = KEYWORDS.find(([re]) => re.test(line));
-    items.push({ description: line.replace(/[\d,.\s₪-]+$/g, "").replace(/^[-•*\d.)\s]+/, "").trim() || line, boqKey: kw?.[1] ?? null, totalAgorot: amt });
-  }
-  return parsedQuoteSchema.parse({ items, vat });
+  const p = parseQuoteDocument(text);
+  return parsedQuoteSchema.parse({ items: p.items, vat: p.vat });
 }
 
 export class DemoAIProvider implements AIProvider {

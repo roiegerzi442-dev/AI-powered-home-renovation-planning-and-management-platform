@@ -11,15 +11,15 @@ import { priceGeneratedBoq } from "@/lib/catalog";
 import { usePriceList } from "@/lib/hooks/use-price-list";
 import { boqTotals, generateBoq, moveItem } from "@/lib/boq";
 import { demoPhotoDataUrl, snapshotRoom } from "@/lib/demo-data";
-import { getAIProvider } from "@/lib/ai/provider";
+import { CONDITION_ITEMS, buildConditionReport } from "@/lib/condition";
 import { MAX_PHOTO_BYTES, PHOTO_TYPES, imageToDataUrl, validateUpload } from "@/lib/files";
 import { Analysis } from "@/components/analysis";
 import { FINISH_LABEL, FINISH_LEVELS, WORK_CATEGORIES, WORK_LABEL } from "@/lib/schemas";
 import { formatILS, formatNumber, ils } from "@/lib/money";
 import type { WizardDraft } from "@/lib/repository/types";
 
-const STEPS = ["נכס", "חדרים", "היקף עבודה", "תמונות", "ניתוח AI", "תקציב וגימור", "סקירה"];
-const emptyDraft = (): WizardDraft => ({ step: 0, propertyId: null, roomIds: [], scope: [], notes: "", photos: [], finish: "standard", budgetShekels: 35000, startDate: "", endDate: "", name: "", analysis: null });
+const STEPS = ["נכס", "חדרים", "היקף עבודה", "תמונות", "מצב קיים", "תקציב וגימור", "סקירה"];
+const emptyDraft = (): WizardDraft => ({ step: 0, propertyId: null, roomIds: [], scope: [], notes: "", photos: [], finish: "standard", budgetShekels: 35000, startDate: "", endDate: "", name: "", analysis: null, condition: [] });
 
 function Wizard() {
   const { state, run, mode } = useStore();
@@ -32,8 +32,7 @@ function Wizard() {
     return state.wizard ?? emptyDraft();
   });
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const property = state.properties.find((p) => p.id === d.propertyId) ?? null;
+    const property = state.properties.find((p) => p.id === d.propertyId) ?? null;
   const patch = (p: Partial<WizardDraft>) => setD((x) => ({ ...x, ...p }));
 
   useEffect(() => { run((r) => r.saveWizard(d)); }, [d, run]);
@@ -63,11 +62,10 @@ function Wizard() {
   }
   const addDemo = (kind: "current" | "inspiration") => setD((x) => ({ ...x, analysis: null, photos: [...x.photos, { id: `ph-${Date.now()}`, kind, label: kind === "current" ? "מצב קיים (דמו)" : "השראה (דמו)", dataUrl: demoPhotoDataUrl(kind === "current" ? "תמונת דמו – מצב קיים" : "תמונת דמו – השראה") }] }));
 
-  async function analyze() {
-    setBusy(true); setError(null);
-    try { const a = await getAIProvider().analyzeRoomPhotos({ snapshots, photoCount: d.photos.filter((p) => p.kind === "current").length }); patch({ analysis: a }); }
-    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
-  }
+  const toggleCondition = (id: string) => {
+    const cond = (d.condition ?? []).includes(id) ? (d.condition ?? []).filter((x) => x !== id) : [...(d.condition ?? []), id];
+    patch({ condition: cond, analysis: buildConditionReport(cond, { constructionYear: property?.constructionYear, photoCount: d.photos.filter((p) => p.kind === "current").length }) });
+  };
 
   function create() {
     try {
@@ -151,9 +149,11 @@ function Wizard() {
       {d.step === 3 && (<div className="grid gap-4 lg:grid-cols-2">{photoZone("current", "תמונות מצב קיים", "PNG/JPG/WebP עד 8MB. תמונות אלו ינותחו בשלב הבא.")}{photoZone("inspiration", "תמונות השראה", "לא נשלחות לניתוח מצב קיים.")}</div>)}
 
       {d.step === 4 && (
-        <Card><h2 className="mb-1 text-lg font-bold">ניתוח תמונות</h2>
-          <Notice tone="warning" title="הדמיה בלבד" className="mb-4">ניתוח תמונות החדר מדומה גם בחשבון מחובר. המערכת אינה מאבחנת ליקויים נסתרים (איטום, צנרת, חשמל, קונסטרוקציה) מתמונות.</Notice>
-          <Button onClick={analyze} disabled={busy} data-testid="run-analysis"><Sparkles className="h-4 w-4" aria-hidden /> {busy ? "מנתח..." : "הרצת ניתוח (הדמיה)"}</Button>
+        <Card><h2 className="mb-1 text-lg font-bold">תיעוד מצב קיים</h2>
+          <Notice tone="info" className="mb-4">סמנו מה שאתם רואים בחלל. זה מסייע לתמחור נכון ומציג מה כדאי להזמין בודק לפני שמתחילים. הסיכום נעשה על ידי כללים ולא על ידי AI, ואינו מאבחן ליקויים נסתרים (איטום, צנרת, חשמל, קונסטרוקציה).</Notice>
+          <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="מצב קיים">{CONDITION_ITEMS.map((c) => (
+            <label key={c.id} className={cn("flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3 text-sm font-medium", (d.condition ?? []).includes(c.id) ? "border-brand bg-brand-50" : "border-slate-100 bg-white")}>
+              <input type="checkbox" className="h-4 w-4 accent-brand" checked={(d.condition ?? []).includes(c.id)} onChange={() => toggleCondition(c.id)} />{c.label}</label>))}</div>
           {d.analysis && <Analysis a={d.analysis} />}
           <p className="mt-3 text-xs text-slate-500">אפשר לדלג על השלב.</p></Card>)}
 
