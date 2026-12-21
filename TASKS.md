@@ -16,7 +16,7 @@
 - ✅ הזדהות ופרופילים, סנכרון נכסים ופרויקטים, אחסון פרטי של תכניות ותמונות פרויקט.
 - 🟡 תהליכי שמירה מרובי טבלאות עדיין דורשים טיפול אטומי. חשבוניות מאושרות נשמרות בפעולה אטומית לאחר החלת 0010.
 ## Phase 3 — Live AI: 🟡 3D view of rooms (three.js, demo illustration); automatic room detection from plan images (OpenCV service `services/floorplan` + `/api/floorplan/detect`, candidates only, needs deploy + env vars; separates spaces joined by openings and flags hallways as "מסדרון" candidates); all other AI features still simulated Design: dark/light theme (CSS-variable tokens, toggle in header, saved in localStorage), 3D home hero on dashboard and landing.
-## Phase 4 — Contractor marketplace: 🟡 רשומים בקוד פרופיל עסקי, בקשות, הצעות, הודעות, התראות ואימות אדמין. חסרות בדיקות מקצה לקצה עם שלושת התפקידים.
+## Phase 4 — Contractor marketplace: ✅ נבדק ידנית על מסד חי (הגירות 0001–0010): פרופיל עסקי עם בחירת ערים, פרסום בקשה, התאמה, הודעות ואימות אדמין. בדיקות אוטומטיות מקצה לקצה עדיין חסרות.
 ## Phase 5 — Advanced: 🟡 תחזית, שינויים, ניהול אבני דרך והזנת חשבוניות ידנית. חסרים עוזר, חילוץ חשבוניות אוטומטי וצבירת נתוני עסקאות.
 - ריהוט, דלתות וחלונות בהדמיית ה-3D (הדגמה, נגזר מהגיאומטריה וסוג החדר; src/lib/furnish.ts)
 - 🟡 מחירון עבודות ארצי (404 פריטים) ומדריך בעלי מקצוע (8,226 רשומות) ב-Supabase: מיגרציות 0007 (סכמה+RLS לקריאה בלבד), 0008 (מחירון), 0009_* (בעלי מקצוע, 5 קבצים); נוצרו מ-RenovAI-National.xlsx ע״י `scripts/build-catalog-seed.py`. האתר (מצב מחובר): מאגר מחירים אמיתי, הוספת פריט מהמחירון לכתב כמויות (מע״מ מופחת, ללא מחיר ≠ אפס), עמוד /professionals. כל הנתונים לא מאומתים ומסומנים כך. בחשבון המחובר המחירון נטען באתר, ומתמחר סעיפים תואמים באשף ובמחשבון. הערכות דמו לפריטים אחרים מסומנות.
@@ -28,7 +28,7 @@
 - ✅ Domain core + 47 unit tests; Playwright demo journey (3 tests)
 - ✅ Auth (email/password), profile trigger, table grants (unverified: login error under investigation)
 - 🟡 Cloud persistence (unverified end to end): properties, rooms, floor-plan files, projects, BOQ, quotes, change orders, payments, project photos (private Storage)
-- 🟡 Marketplace (unverified): contractor profile, matching open requests, quote builder, owner publishes request, messages, notifications, admin verification. Migrations 0001–0006.
+- ✅ Marketplace (manually verified on live Supabase): contractor profile with city picker, matching open requests, owner publishes request, messages, admin verification. Migrations 0001–0010 applied.
 
 ## Missing for real-world use
 ### A. Launch blockers (no AI needed)
