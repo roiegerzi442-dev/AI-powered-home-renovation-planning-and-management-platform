@@ -1,4 +1,5 @@
 "use client";
+import { RoomPhotos } from "@/components/room-photos";
 import Link from "next/link";
 import { use, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
@@ -63,6 +64,7 @@ export default function RoomPage({ params }: { params: Promise<{ id: string; roo
             </div>
             <p className="mt-2 text-xs text-slate-500">מידות שחולצו או נערכו נחשבות מועמדות עד לאישורכם. פרויקטים קיימים שומרים עותק מידות קפוא ולא ישתנו.</p>
           </Card>
+          <RoomPhotos propertyId={id} room={room} onDemoChange={(photos) => guard(() => run((r) => r.updateRoom(id, roomId, { photos })), "התמונות עודכנו")} />
           <Card>
             <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">פתחים (דלתות וחלונות)</h2>
               <div className="flex gap-2"><Button size="sm" variant="secondary" onClick={() => addOpening("door")}><Plus className="h-4 w-4" /> דלת</Button><Button size="sm" variant="secondary" onClick={() => addOpening("window")}><Plus className="h-4 w-4" /> חלון</Button></div></div>

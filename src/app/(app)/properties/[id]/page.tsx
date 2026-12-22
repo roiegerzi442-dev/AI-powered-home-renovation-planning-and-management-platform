@@ -138,6 +138,7 @@ export default function PropertyPage({ params }: { params: Promise<{ id: string 
                   <Td>{r.verification === "verified" ? <Badge tone="success">מאומת</Badge> : <Badge tone="warning">טרם אומת</Badge>}</Td>
                   <Td className="whitespace-nowrap"><Link className="text-brand hover:underline" href={`/properties/${id}/rooms/${r.id}`}>פרטים</Link>
                     <button className="ms-3 text-danger" aria-label={`מחיקת ${r.name}`} onClick={() => { if (confirm(`למחוק את ${r.name}?`)) run((x) => x.deleteRoom(id, r.id)); }}><Trash2 className="inline h-4 w-4" /></button></Td></tr>))}</tbody></table></TableWrap>
+              {property.rooms.some((r) => r.verification !== "verified") && <div className="mt-3"><Button size="sm" variant="soft" onClick={() => { if (confirm("לאשר את המידות של כל החדרים כמאומתות? ודאו שבדקתם אותן מול התכנית.")) guard(() => run((x) => { for (const r of property.rooms) if (r.verification !== "verified") x.updateRoom(id, r.id, { verify: true }); }), "כל החדרים סומנו כמאומתים")}}>אישור כל החדרים כמאומתים</Button></div>}
               <p className="mt-2 text-xs text-slate-500">סה״כ שטח חדרים: {property.rooms.reduce((s, r) => s + r.areaSqm, 0).toFixed(1)} מ״ר (כולל מרפסת אם הוגדרה)</p></Card>
           )}
           {tab === "original" && (
