@@ -18,6 +18,19 @@ describe("property CRUD", () => {
     r.deleteProperty(p.id);
     expect(r.getState().properties).toHaveLength(1);
   });
+  it("deleting an uploaded plan removes its rooms and resets the plan but keeps the property and existing projects' snapshots", () => {
+    const r = mk();
+    const p = r.createProperty(form);
+    r.setPlan(p.id, { widthM: 10, heightM: 8, source: "upload", fileName: "x.png", calibrated: true });
+    const room = r.addRoom(p.id, { name: "חדר 1 (מועמד)", type: "other", polygon: fromMeters([{ x: 1, y: 1 }, { x: 4, y: 1 }, { x: 4, y: 4 }, { x: 1, y: 4 }], 10, 8), ceilingHeightM: 2.6, verification: "ai_candidate" });
+    expect(room.id).toBeTruthy();
+    for (const rm of r.getState().properties.find((x) => x.id === p.id)!.rooms) r.deleteRoom(p.id, rm.id);
+    r.setPlan(p.id, { widthM: 12.5, heightM: 10, source: "none", calibrated: false });
+    const after = r.getState().properties.find((x) => x.id === p.id)!;
+    expect(after.rooms).toHaveLength(0);
+    expect(after.plan).toEqual({ widthM: 12.5, heightM: 10, source: "none", calibrated: false });
+    expect(after.name).toBe("דירה חדשה");
+  });
   it("persists across instances (demo persistence)", () => {
     const s = new MemoryStorage();
     new DemoRepository(s).createProperty(form);

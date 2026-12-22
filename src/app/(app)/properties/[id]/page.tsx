@@ -62,6 +62,22 @@ export default function PropertyPage({ params }: { params: Promise<{ id: string 
     finally { setDetecting(false); }
   }
 
+  async function deletePlan() {
+    const pl = property!.plan;
+    const n = property!.rooms.length;
+    if (!window.confirm(`למחוק את התכנית${n ? ` ואת ${n} החדרים שהוגדרו עליה` : ""}? הנכס עצמו נשאר. פרויקטים קיימים לא יושפעו, כי נשמר בהם צילום מידות.`)) return;
+    try {
+      const sb = getSupabase();
+      if (mode === "cloud" && sb && pl.storagePath) {
+        const { error } = await sb.storage.from(PLAN_BUCKET).remove([pl.storagePath]);
+        if (error) throw new Error(`מחיקת הקובץ מהאחסון נכשלה: ${error.message}`);
+      }
+      run((r) => { for (const room of property!.rooms) r.deleteRoom(id, room.id); r.setPlan(id, { widthM: 12.5, heightM: 10, source: "none", calibrated: false }); });
+      setSel([]); setCalib(null);
+      setMsg({ tone: "success", text: "התכנית נמחקה. אפשר להעלות תכנית חדשה." });
+    } catch (e) { setMsg({ tone: "danger", text: (e as Error).message }); }
+  }
+
   async function onPlanFile(f: File | undefined) {
     if (!f) return;
     const v = validateUpload(f, PLAN_TYPES, MAX_PLAN_BYTES);
@@ -133,6 +149,7 @@ export default function PropertyPage({ params }: { params: Promise<{ id: string 
             <h3 className="mb-2 flex items-center gap-2 font-bold"><FileUp className="h-4 w-4" aria-hidden /> תכנית אדריכלית</h3>
             <p className="mb-3 text-sm text-slate-600">PDF, PNG או JPG (עד 10MB). בהתחברות הקובץ נשמר בענן באחסון פרטי (גישה רק לבעלים); במצב הדגמה הוא נשמר בדפדפן בלבד. <b>זיהוי חדרים אוטומטי</b> (ראייה ממוחשבת, תמונות PNG/JPG בלבד, אחרי כיול מידה) מחזיר מועמדים בלבד — יש לבדוק ולאמת כל חדר. אפשר גם לצייר חדרים ידנית.</p>
             <input type="file" accept=".pdf,.png,.jpg,.jpeg" aria-label="העלאת תכנית" onChange={(e) => onPlanFile(e.target.files?.[0])} className="text-sm" />
+            {property.plan.source === "upload" && <div className="mt-3"><Button variant="danger" onClick={deletePlan}>מחיקת התכנית</Button></div>}
             {property.plan.source === "upload" && property.plan.imageDataUrl && <div className="mt-3"><Button variant="secondary" disabled={detecting} onClick={detectRooms}>{detecting ? "מזהה חדרים…" : "זיהוי חדרים אוטומטי (מועמדים)"}</Button></div>}
             {(calib || !property.plan.calibrated) && property.plan.source !== "demo" && (
               <div className="mt-4 grid gap-3 sm:grid-cols-3">

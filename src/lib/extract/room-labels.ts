@@ -94,16 +94,31 @@ export function pointInPolygon(p: Pt, poly: Pt[]): boolean {
 }
 
 export type Labelable = { name: string; type: RoomType; polygon: Pt[] };
-/** Names candidates from text inside them. Duplicate names get numbers (חדר שינה 1, 2). Returns how many rooms were named. */
+const centre = (poly: Pt[]): Pt => { const xs = poly.map((p) => p.x), ys = poly.map((p) => p.y); return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 }; };
+const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/**
+ * Names candidates from text inside them. A room's own label usually sits near its middle, whereas a neighbour's label that
+ * merely falls inside an oversized/merged polygon sits near the edge — so the phrase closest to the room's centre wins
+ * (synonym specificity only breaks ties), and each phrase can name just ONE room (the one whose centre it is closest to).
+ * Duplicate names get numbers (חדר שינה 1, 2). Returns how many rooms were named.
+ */
 export function labelCandidates<T extends Labelable>(candidates: T[], phrases: Phrase[]): { candidates: T[]; named: number } {
-  const picks = candidates.map((c) => {
-    let best: { def: Def; score: number } | null = null;
-    for (const ph of phrases) {
-      if (!pointInPolygon({ x: ph.cx, y: ph.cy }, c.polygon)) continue;
-      const m = matchRoomText(ph.text);
-      if (m && (!best || m.score > best.score)) best = m;
-    }
-    return best?.def ?? null;
+  const centres = candidates.map((c) => centre(c.polygon));
+  const matched = phrases.map((ph) => ({ ph, m: matchRoomText(ph.text) })).filter((x): x is { ph: Phrase; m: NonNullable<ReturnType<typeof matchRoomText>> } => !!x.m);
+  const owner = matched.map(({ ph }) => {
+    let best = -1, bd = Infinity;
+    candidates.forEach((c, i) => { if (!pointInPolygon({ x: ph.cx, y: ph.cy }, c.polygon)) return; const d = dist({ x: ph.cx, y: ph.cy }, centres[i]); if (d < bd) { bd = d; best = i; } });
+    return best;
+  });
+  const picks = candidates.map((_, i) => {
+    let best: { def: Def; score: number; d: number } | null = null;
+    matched.forEach(({ ph, m }, k) => {
+      if (owner[k] !== i) return;
+      const d = dist({ x: ph.cx, y: ph.cy }, centres[i]);
+      if (!best || d < best.d - 0.02 || (Math.abs(d - best.d) <= 0.02 && m.score > best.score)) best = { def: m.def, score: m.score, d };
+    });
+    return (best as { def: Def } | null)?.def ?? null;
   });
   const total = new Map<string, number>(), seen = new Map<string, number>();
   for (const d of picks) if (d) total.set(d.name, (total.get(d.name) ?? 0) + 1);
