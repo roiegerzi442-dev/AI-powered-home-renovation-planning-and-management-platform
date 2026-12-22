@@ -1,4 +1,5 @@
 "use client";
+import { renovationHistory } from "@/lib/lifecycle";
 import { readPlanLabels } from "@/lib/extract/plan-text";
 import { labelCandidates } from "@/lib/extract/room-labels";
 import Link from "next/link";
@@ -36,6 +37,7 @@ export default function PropertyPage({ params }: { params: Promise<{ id: string 
 
   if (!property) return <EmptyState title="הנכס לא נמצא" action={<Link href="/properties" className="text-brand underline">חזרה לנכסים</Link>} />;
   const room = property.rooms.find((r) => r.id === sel[0]);
+  const history = renovationHistory(property, state.projects);
   const guard = (fn: () => void, ok?: string) => { try { fn(); setMsg(ok ? { tone: "success", text: ok } : null); } catch (e) { setMsg({ tone: "danger", text: (e as Error).message }); } };
 
   async function detectRooms() {
@@ -163,7 +165,7 @@ export default function PropertyPage({ params }: { params: Promise<{ id: string 
         <div className="space-y-4">
           {tab !== "original" && (room ? <RoomPanel room={room} property={property} /> : <Card className="text-sm text-slate-500">בחרו חדר בתכנית או ברשימה כדי לראות מידות, פתחים והיסטוריה.</Card>)}
           {tab === "list" && !room && property.rooms.length > 0 && <div className="flex flex-wrap gap-1">{property.rooms.map((r) => <Button key={r.id} size="sm" variant="secondary" onClick={() => setSel([r.id])}>{r.name}</Button>)}</div>}
-          <Card><h3 className="mb-2 font-bold">היסטוריית שיפוצים</h3>{property.history.length ? <ul className="space-y-2 text-sm">{property.history.map((h) => <li key={h.date + h.title}><b>{h.title}</b> <span className="text-slate-500">({h.date})</span><br /><span className="text-slate-500">{h.description}</span></li>)}</ul> : <p className="text-sm text-slate-400">אין עדיין</p>}</Card>
+          <Card><h3 className="mb-2 font-bold">היסטוריית שיפוצים</h3>{history.length ? <ul className="space-y-2 text-sm">{history.map((h) => <li key={h.date + h.title}><b>{h.title}</b> <span className="text-slate-500">({h.date})</span><br /><span className="text-slate-500">{h.description}</span></li>)}</ul> : <p className="text-sm text-slate-400">אין עדיין</p>}</Card>
         </div>
       </div>
     </>

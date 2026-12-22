@@ -1,1 +1,6 @@
-{ "framework": "nextjs", "installCommand": "npm ci", "buildCommand": "npm run build" }
+{
+  "framework": "nextjs",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "crons": [{ "path": "/api/notifications/send", "schedule": "0 7 * * *" }]
+}

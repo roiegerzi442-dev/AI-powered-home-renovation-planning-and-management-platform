@@ -26,3 +26,20 @@ export function imageToDataUrl(file: File, maxDim = 1200, quality = 0.75): Promi
     img.src = url;
   });
 }
+
+/** Downsizes an image to a JPEG Blob (for upload to Storage). Strips EXIF (incl. GPS) because the canvas re-encodes only pixels. */
+export function compressImage(file: File, maxDim = 1600, quality = 0.8): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob((b) => (b ? resolve(b) : reject(new Error("לא ניתן לעבד את התמונה"))), "image/jpeg", quality);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("לא ניתן לקרוא את התמונה")); };
+    img.src = url;
+  });
+}

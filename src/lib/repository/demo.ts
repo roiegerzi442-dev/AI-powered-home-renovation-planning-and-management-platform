@@ -1,3 +1,4 @@
+import { statusAfterSelection } from "../lifecycle";
 import { priceGeneratedBoq } from "../catalog";
 import { generateBoq } from "../boq";
 import { createDemoProject, createDemoProperty, snapshotRoom } from "../demo-data";
@@ -146,7 +147,7 @@ export class DemoRepository implements DataRepository {
   selectQuote(projectId: string, quoteId: string | null): Project {
     const p = this.proj(projectId);
     if (quoteId && !p.quotes.some((q) => q.id === quoteId)) throw new Error("ההצעה לא נמצאה");
-    return this.setProj({ ...p, selectedQuoteId: quoteId });
+    return this.setProj({ ...p, selectedQuoteId: quoteId, status: statusAfterSelection(p.status, quoteId) });
   }
   setAssumptions(projectId: string, a: Assumptions): Project { return this.setProj({ ...this.proj(projectId), assumptions: a }); }
   addChangeOrder(projectId: string, title: string, amountAgorot: number): Project {

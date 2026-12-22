@@ -136,14 +136,14 @@ export async function loadProjects(sb: SupabaseClient, properties: Property[]): 
         id: inv.id, createdAt: inv.created_at, confirmed: inv.confirmed, vatIncluded: inv.vat_included,
         lines: (inv.invoice_items ?? []).map((line: any) => ({ description: line.description, boqKey: line.boq_key, amountAgorot: Number(line.amount_agorot) })),
       })),
-      status: p.status, createdAt: p.created_at,
+      status: p.status, createdAt: p.created_at, completedAt: p.completed_at ?? undefined,
     };
   });
 }
 
 async function saveProject(sb: SupabaseClient, userId: string, p: Project, previous?: Project) {
   const isNew = !previous;
-  fail("שמירת פרויקט", (await sb.from("renovation_projects").upsert({ id: p.id, property_id: p.propertyId, owner_id: userId, name: p.name, scope: p.scope, finish: p.finish, budget_agorot: p.budgetAgorot, start_date: p.startDate || null, end_date: p.endDate || null, status: p.status, notes: p.notes })).error);
+  fail("שמירת פרויקט", (await sb.from("renovation_projects").upsert({ id: p.id, property_id: p.propertyId, owner_id: userId, name: p.name, scope: p.scope, finish: p.finish, budget_agorot: p.budgetAgorot, start_date: p.startDate || null, end_date: p.endDate || null, status: p.status, notes: p.notes, completed_at: p.status === "done" ? (p.completedAt ?? new Date().toISOString()) : null })).error);
   // Snapshots are immutable: written once, when the project is created.
   if (isNew && p.snapshot.length) fail("שמירת צילום מידות", (await sb.from("project_measurement_snapshots").insert(p.snapshot.map((s) => ({ project_id: p.id, room_id: s.roomId, snapshot: s })))).error);
 

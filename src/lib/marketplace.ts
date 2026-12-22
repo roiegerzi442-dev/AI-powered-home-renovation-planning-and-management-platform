@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { MAX_MESSAGE_IMAGES, threadImageUrls } from "./lifecycle-data";
 import type { RequestPayload } from "./authz";
 import type { Quote, QuoteItem } from "./schemas";
 
@@ -10,7 +11,7 @@ export type Contractor = { id: string; business_name: string; description: strin
 export type OpenRequest = { id: string; project_id: string; area: string; status: string; created_at: string; payload: RequestPayload };
 export type AppNotification = { id: string; kind: string; payload: Record<string, string>; read: boolean; created_at: string };
 export type Thread = { project_id: string; contractor_id: string; last: string; lastAt: string };
-export type Message = { id: string; sender_id: string; body: string; created_at: string };
+export type Message = { id: string; sender_id: string; body: string; created_at: string; attachments: string[]; images: string[] };
 
 export async function getContractor(sb: SupabaseClient, uid: string): Promise<Contractor | null> {
   const { data, error } = await sb.from("contractors").select("*, contractor_specialties(category)").eq("id", uid).maybeSingle();
@@ -93,22 +94,25 @@ export async function listNotifications(sb: SupabaseClient): Promise<AppNotifica
 export async function markAllRead(sb: SupabaseClient, uid: string) { fail("עדכון התראות", (await sb.from("notifications").update({ read: true }).eq("user_id", uid).eq("read", false)).error); }
 
 export async function listThreads(sb: SupabaseClient): Promise<Thread[]> {
-  const { data, error } = await sb.from("messages").select("project_id, contractor_id, body, created_at").order("created_at", { ascending: false });
+  const { data, error } = await sb.from("messages").select("project_id, contractor_id, body, attachments, created_at").order("created_at", { ascending: false });
   fail("טעינת שיחות", error);
   const seen = new Map<string, Thread>();
-  for (const m of data ?? []) { const k = `${m.project_id}|${m.contractor_id}`; if (!seen.has(k)) seen.set(k, { project_id: m.project_id, contractor_id: m.contractor_id, last: m.body, lastAt: m.created_at }); }
+  for (const m of data ?? []) { const k = `${m.project_id}|${m.contractor_id}`; if (!seen.has(k)) seen.set(k, { project_id: m.project_id, contractor_id: m.contractor_id, last: m.body || (m.attachments?.length ? "📷 תמונה" : ""), lastAt: m.created_at }); }
   return [...seen.values()];
 }
 export async function listMessages(sb: SupabaseClient, projectId: string, contractorId: string): Promise<Message[]> {
-  const { data, error } = await sb.from("messages").select("id, sender_id, body, created_at").eq("project_id", projectId).eq("contractor_id", contractorId).order("created_at");
+  const { data, error } = await sb.from("messages").select("id, sender_id, body, attachments, created_at").eq("project_id", projectId).eq("contractor_id", contractorId).order("created_at");
   fail("טעינת הודעות", error);
-  return (data ?? []) as Message[];
+  const rows = (data ?? []) as any[];
+  const urls = await threadImageUrls(sb, rows.flatMap((m) => m.attachments ?? []));
+  return rows.map((m) => ({ ...m, attachments: m.attachments ?? [], images: (m.attachments ?? []).map((a: string) => urls.get(a)).filter(Boolean) as string[] }));
 }
-export async function sendMessage(sb: SupabaseClient, uid: string, projectId: string, contractorId: string, body: string) {
+export async function sendMessage(sb: SupabaseClient, uid: string, projectId: string, contractorId: string, body: string, attachments: string[] = []) {
   const text = body.trim();
-  if (!text) throw new Error("ההודעה ריקה");
+  if (!text && !attachments.length) throw new Error("ההודעה ריקה");
   if (text.length > 2000) throw new Error("ההודעה ארוכה מדי (עד 2000 תווים)");
-  fail("שליחת הודעה", (await sb.from("messages").insert({ project_id: projectId, sender_id: uid, contractor_id: contractorId, body: text })).error);
+  if (attachments.length > MAX_MESSAGE_IMAGES) throw new Error(`אפשר לצרף עד ${MAX_MESSAGE_IMAGES} תמונות להודעה`);
+  fail("שליחת הודעה", (await sb.from("messages").insert({ project_id: projectId, sender_id: uid, contractor_id: contractorId, body: text, attachments })).error);
 }
 export async function contractorNames(sb: SupabaseClient, ids: string[]): Promise<Record<string, string>> {
   if (!ids.length) return {};

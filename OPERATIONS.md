@@ -40,3 +40,11 @@ then re-enable **Confirm email**. Set **Site URL** and **Redirect URLs** to the 
 
 ## Known limitations
 No automated backups/alerts, no rate limiting on auth beyond Supabase's, no email notifications, RLS only tested through unit logic + manual two-account checks.
+
+## Notification emails (setup)
+1. Run `supabase/migrations/0012_lifecycle.sql` in the SQL editor **before** deploying the app version that uses it (the app reads `messages.attachments` and writes `renovation_projects.completed_at`; without the migration messages and project saves fail).
+2. Create a [Resend](https://resend.com) account, verify a sender domain, create an API key.
+3. In Vercel → Settings → Environment Variables (server-side, never `NEXT_PUBLIC_`): `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `NOTIFY_SECRET` (long random), `CRON_SECRET` (same value as `NOTIFY_SECRET`), `APP_URL`. Redeploy.
+4. Instant delivery: Supabase → Database → Webhooks → new webhook on table `public.notifications`, event INSERT, `POST https://<your-domain>/api/notifications/send`, header `x-notify-secret: <NOTIFY_SECRET>`.
+5. Safety net: `vercel.json` has a daily cron that sends anything the webhook missed (Vercel Hobby allows daily crons only).
+6. Emails contain only a generic sentence and a link (no message text, names or amounts). Users can opt out in Settings; each notification is sent at most once.
