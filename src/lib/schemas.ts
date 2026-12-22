@@ -104,6 +104,6 @@ export type Project = {
   scope: WorkCategory[]; notes: string; finish: FinishLevel; budgetAgorot: number; startDate: string; endDate: string;
   photos: ProjectPhoto[]; photoAnalysis: PhotoAnalysis | null; boq: BoqItem[]; boqConfirmed: boolean;
   quotes: Quote[]; selectedQuoteId: string | null; assumptions: Assumptions; changeOrders: ChangeOrder[]; payments: Payment[]; milestones: Milestone[]; invoices?: SavedInvoice[];
-  status: "draft" | "planning" | "quotes" | "active" | "done"; createdAt: string; isDemoSample?: boolean;
+  status: "draft" | "planning" | "quotes" | "active" | "done"; createdAt: string; completedAt?: string; isDemoSample?: boolean;
 };
 export type PhotoAnalysis = { simulated: boolean; model: string; observations: { text: string; confidence: "high" | "medium" | "low" }[]; needsProfessionalInspection: string[]; disclaimer: string };

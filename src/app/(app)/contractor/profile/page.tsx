@@ -5,6 +5,7 @@ import { useStore } from "@/components/store";
 import { Badge, Button, Card, Field, Input, Notice, PageHeader, Spinner, Textarea } from "@/components/ui";
 import { getSupabase } from "@/lib/supabase/client";
 import { getContractor, saveContractor, type Contractor } from "@/lib/marketplace";
+import { DocumentsManager, PortfolioManager, ReviewList } from "@/components/contractor-extras";
 import { CityPicker } from "@/components/city-picker";
 import { WORK_CATEGORIES, WORK_LABEL } from "@/lib/schemas";
 
@@ -51,6 +52,7 @@ function Form() {
         <Button onClick={save} disabled={saving}>שמירה</Button>
         <p className="text-xs text-slate-500">אימות קבלן נעשה ידנית על ידי מנהל מערכת. תג &quot;מאומת&quot; מוצג רק אם אושר. תיק עבודות ומסמכי הסמכה יתווספו בהמשך.</p>
       </Card>
+      {existing && userId && <div className="mt-6 space-y-6"><PortfolioManager uid={userId} /><DocumentsManager uid={userId} /><div className="max-w-2xl"><ReviewList contractorId={userId} /></div></div>}
     </>
   );
 }

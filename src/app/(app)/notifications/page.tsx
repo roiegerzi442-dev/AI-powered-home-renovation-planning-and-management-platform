@@ -4,12 +4,10 @@ import { useEffect, useState } from "react";
 import { useStore } from "@/components/store";
 import { Badge, Button, Card, EmptyState, Notice, PageHeader, Spinner } from "@/components/ui";
 import { getSupabase } from "@/lib/supabase/client";
+import { describeNotification } from "@/lib/notification-text";
 import { listNotifications, markAllRead, type AppNotification } from "@/lib/marketplace";
 
-const describe = (n: AppNotification): { text: string; href: string } =>
-  n.kind === "quote_received" ? { text: "התקבלה הצעת מחיר חדשה לפרויקט שלך", href: `/projects/${n.payload.project_id}/quotes` }
-  : n.kind === "message" ? { text: "הודעה חדשה", href: `/messages?project=${n.payload.project_id}&contractor=${n.payload.contractor_id}` }
-  : n.kind === "new_request" ? { text: "בקשת שיפוץ חדשה שמתאימה לך", href: `/contractor/requests/${n.payload.request_id}` } : { text: n.kind, href: "/dashboard" };
+const describe = (n: AppNotification) => { const d = describeNotification(n); return { text: d.text, href: d.path }; };
 
 export default function Page() {
   const { ready, mode, userId } = useStore();

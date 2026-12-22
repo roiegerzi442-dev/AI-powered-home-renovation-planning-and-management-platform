@@ -37,9 +37,10 @@
 - ⬜ Privacy policy + terms pages; consent records (user_consents) for photo/plan sharing and data use
 - ⬜ Account deletion + data export (incl. Storage files)
 - ⬜ Security: server-side rate limiting, security headers/CSP, content-based MIME checks, audit of RLS with two real accounts
-- ⬜ Project lifecycle: owner accepts a quote → contractor notified; project completion → saved to property renovation history
-- ⬜ Contractor side: accepted projects, milestones, portfolio photos, optional documents; verified-only reviews
-- ⬜ Email notifications (quote received, message)
+- 🟡 Project lifecycle (migration 0012, unverified on the live DB; DB rules checked on a local PostgreSQL): owner selects a quote → status active + contractor notified; project completion → property renovation history (derived) + contractor notified + owner can review
+- 🟡 Contractor side: accepted-projects page (read-only milestones), portfolio photos, private documents (admin can view), public profile with verified-only reviews (completed projects only); contractors can no longer self-set a quote to 'selected'
+- 🟡 Email notifications (/api/notifications/send; needs RESEND_API_KEY etc., see .env.example + OPERATIONS.md); per-user opt-out in settings; emails carry no message text/amounts
+- ✅ Images in messages (owner ↔ contractor, up to 4 per message, private bucket, thread-scoped access)
 - ⬜ Cloud e2e tests against a separate Supabase test project
 
 ### B. Free (no-AI) document & assistance layer — decision: no external AI API for now

@@ -9,6 +9,7 @@ import { invoiceTotal, reconcileInvoice, type InvoiceLine, type SavedInvoice } f
 import { matchInvoiceToQuote, parseInvoiceDocument, vendorMismatchWarning } from "@/lib/extract/invoice-parser";
 import { getPricingConsent, contributeObservations } from "@/lib/pricing-data";
 import { buildObservations } from "@/lib/observations";
+import { ProjectCompletion } from "@/components/project-completion";
 import { DocumentImport } from "@/components/document-import";
 import { saveProjectInvoice } from "@/lib/repository/cloud";
 import { getSupabase } from "@/lib/supabase/client";
@@ -95,6 +96,7 @@ export default function ManagePage({ params }: { params: Promise<{ id: string }>
         <Stat label="שולם בפועל" value={formatILS(paid)} />
         <Stat label="התחייבויות פתוחות (צפוי)" value={expected ? formatILS(expected.outstanding) : "—"} />
       </div>
+      <ProjectCompletion project={project} />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card><CardTitle>אבני דרך</CardTitle>
           <ul className="space-y-2">{project.milestones.length === 0 && <li className="text-sm text-slate-400">אין אבני דרך</li>}{project.milestones.map((m) => (

@@ -103,7 +103,7 @@ export default function QuotesPage({ params }: { params: Promise<{ id: string }>
         <>
           <Card data-testid="comparison">
             <CardTitle>השוואת הצעות (מנורמלת מול כתב הכמויות)</CardTitle>
-            <TableWrap><table className="w-full min-w-[720px]"><thead><tr><Th>פריט</Th><Th>אומדן כתב כמויות</Th>{project.quotes.map((q) => <Th key={q.id}>{q.contractorName}{q.source === "external" && <Badge className="ms-1">חיצונית</Badge>}{q.source === "marketplace" && <><Badge tone={q.verifiedContractor ? "success" : "neutral"} className="ms-1">{q.verifiedContractor ? "מאומת" : "לא מאומת"}</Badge>{q.contractorId && <Link className="ms-2 text-brand underline" href={`/messages?project=${id}&contractor=${q.contractorId}`}>הודעה</Link>}</>}</Th>)}</tr></thead>
+            <TableWrap><table className="w-full min-w-[720px]"><thead><tr><Th>פריט</Th><Th>אומדן כתב כמויות</Th>{project.quotes.map((q) => <Th key={q.id}>{q.contractorName}{q.source === "external" && <Badge className="ms-1">חיצונית</Badge>}{q.source === "marketplace" && <><Badge tone={q.verifiedContractor ? "success" : "neutral"} className="ms-1">{q.verifiedContractor ? "מאומת" : "לא מאומת"}</Badge>{q.contractorId && <Link className="ms-2 text-brand underline" href={`/messages?project=${id}&contractor=${q.contractorId}`}>הודעה</Link>}{q.contractorId && <Link className="ms-2 text-brand underline" href={`/contractors/${q.contractorId}`}>פרופיל וביקורות</Link>}</>}</Th>)}</tr></thead>
               <tbody>
                 {cmp.rows.map((r) => (<tr key={r.key}><Td className="font-semibold">{r.category}</Td><Td className="text-slate-500"><span className="num">{formatILS(r.boqMid)}</span></Td>
                   {project.quotes.map((q) => { const c = r.cells[q.id]; return (<Td key={q.id} data-status={c.status} className={cn(c.status === "missing" && "bg-danger-50", c.status === "unclear" && "bg-warning-50")}>
@@ -118,6 +118,7 @@ export default function QuotesPage({ params }: { params: Promise<{ id: string }>
                 <tr><Td className="font-bold">החרגות</Td><Td />{project.quotes.map((q) => <Td key={q.id} className="text-xs">{q.exclusions.length ? q.exclusions.join(", ") : "—"}</Td>)}</tr>
                 <tr className="no-print"><Td /><Td />{project.quotes.map((q) => <Td key={q.id}><Button size="sm" variant={project.selectedQuoteId === q.id ? "primary" : "secondary"} aria-pressed={project.selectedQuoteId === q.id} data-testid={`select-${q.id}`} onClick={() => run((r) => r.selectQuote(id, project.selectedQuoteId === q.id ? null : q.id))}>{project.selectedQuoteId === q.id ? "נבחרה ✔" : "בחירת הצעה"}</Button></Td>)}</tr>
               </tbody></table></TableWrap>
+            {project.quotes.some((q) => q.id === project.selectedQuoteId && q.source === "marketplace") && <Notice tone="success" className="mt-3">ההצעה נבחרה: הקבלן מקבל התראה (ומייל, אם הפעיל), והפרויקט מופיע ברשימת הפרויקטים שאושרו שלו. הוא יראה רק את מה ששיתפתם בבקשה. אפשר לשנות את הבחירה בכל עת.</Notice>}
             <p className="mt-2 text-xs text-slate-500">עבודה חסרה אינה נחשבת כעלות אפס — נוספה הערכה מכתב הכמויות. הבחירה ידנית; המערכת אינה ממליצה על קבלן לפי מחיר בלבד.</p>
           </Card>
           <div className="grid gap-6 lg:grid-cols-2">

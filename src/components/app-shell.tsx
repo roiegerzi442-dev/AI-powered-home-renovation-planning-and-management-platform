@@ -27,6 +27,7 @@ const CONTRACTOR_NAV = [
   { href: "/contractor", label: "סקירה כללית", icon: LayoutDashboard },
   { href: "/contractor/requests", label: "בקשות שיפוץ", icon: FolderKanban },
   { href: "/contractor/quotes", label: "ההצעות שלי", icon: ReceiptText },
+  { href: "/contractor/projects", label: "פרויקטים שאושרו", icon: Building2 },
   { href: "/messages", label: "הודעות", icon: MessageSquare },
   { href: "/contractor/profile", label: "פרופיל עסקי", icon: Hammer },
   { href: "/account", label: "החשבון שלי", icon: ShieldCheck },
