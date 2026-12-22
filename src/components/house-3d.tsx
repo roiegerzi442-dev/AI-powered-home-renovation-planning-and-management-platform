@@ -129,13 +129,13 @@ export function House3D({ rooms, plan, selectedIds, onSelect, showcase = false, 
     const biggest = [...rooms].sort((a, b) => b.areaSqm - a.areaSqm);
     for (const r of rooms) {
       const c = centroid(toMeters(r.polygon, plan.widthM, plan.heightM));
-      const cv = document.createElement("canvas"); cv.width = 256; cv.height = 64;
+      const cv = document.createElement("canvas"); cv.width = 384; cv.height = 96;
       const g = cv.getContext("2d")!;
-      g.fillStyle = pal().label; g.fillRect(0, 0, 256, 64);
-      g.fillStyle = pal().labelText; g.font = "bold 26px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-      g.fillText(r.name.length > 18 ? `${r.name.slice(0, 17)}…` : r.name, 128, 32);
+      g.fillStyle = pal().label; g.fillRect(0, 0, 384, 96);
+      g.fillStyle = pal().labelText; g.font = "bold 46px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(r.name.length > 18 ? `${r.name.slice(0, 17)}…` : r.name, 192, 48);
       const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true }));
-      spr.scale.set(2.4, 0.6, 1); spr.position.set(c.x, 0.6, c.y); spr.renderOrder = 10;
+      spr.scale.set(3.6, 0.9, 1); spr.position.set(c.x, 0.6, c.y); spr.renderOrder = 10;
       spr.userData.label = true;
       scene.add(spr);
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), lampMat);
