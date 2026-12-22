@@ -9,7 +9,7 @@ export type WizardDraft = {
 };
 
 export type NewProjectInput = Omit<WizardDraft, "step" | "budgetShekels"> & { propertyId: string; budgetAgorot: number; catalog?: readonly PriceListItem[] };
-export type RoomPatch = Partial<Pick<Room, "name" | "type" | "polygon" | "ceilingHeightM" | "openings" | "infrastructureNotes" | "lengthM" | "widthM" | "areaSqm" | "perimeterM">> & { verify?: boolean };
+export type RoomPatch = Partial<Pick<Room, "name" | "type" | "polygon" | "ceilingHeightM" | "openings" | "infrastructureNotes" | "photos" | "lengthM" | "widthM" | "areaSqm" | "perimeterM">> & { verify?: boolean };
 
 /** UI depends on this interface only. DemoRepository (localStorage) now; SupabaseRepository in Phase 2. */
 export interface DataRepository {
