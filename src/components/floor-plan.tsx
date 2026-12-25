@@ -71,13 +71,13 @@ export function FloorPlan({ rooms, plan, selectedIds, onSelect, multi = false, e
                 onClick={(e) => select(r.id, e.shiftKey || e.metaKey || e.ctrlKey)} onPointerEnter={() => setHover(r.id)} onPointerLeave={() => setHover(null)}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(r.id, e.shiftKey); } }}>
                 <polygon points={m.map((p) => `${p.x},${p.y}`).join(" ")} fill={sel ? "var(--rf-selected)" : FILL[r.type] ?? FILL.other} fillOpacity={hov && !sel ? 0.8 : 1} stroke={sel ? "rgb(var(--brand))" : "var(--plan-wall)"} strokeWidth={sel ? 0.09 : 0.05} strokeLinejoin="round" />
-                <text x={c.x} y={c.y - 0.05} textAnchor="middle" fontSize={0.33} fontWeight={700} fill="var(--plan-text)" style={{ pointerEvents: "none" }}>{r.name}</text>
-                <text x={c.x} y={c.y + 0.33} textAnchor="middle" fontSize={0.27} fill="var(--plan-text-2)" style={{ pointerEvents: "none" }}>{r.areaSqm} מ״ר</text>
-                {r.verification !== "verified" && <text x={c.x} y={c.y + 0.68} textAnchor="middle" fontSize={0.22} fill="rgb(var(--warning))" style={{ pointerEvents: "none" }}>טרם אומת</text>}
+                <text x={c.x} y={c.y - 0.05} textAnchor="middle" fontSize={0.48} fontWeight={700} fill="var(--plan-text)" style={{ pointerEvents: "none" }}>{r.name}</text>
+                <text x={c.x} y={c.y + 0.45} textAnchor="middle" fontSize={0.38} fill="var(--plan-text-2)" style={{ pointerEvents: "none" }}>{r.areaSqm} מ״ר</text>
+                {r.verification !== "verified" && <text x={c.x} y={c.y + 0.9} textAnchor="middle" fontSize={0.3} fill="rgb(var(--warning))" style={{ pointerEvents: "none" }}>טרם אומת</text>}
                 {sel && m.map((p, i) => {
                   const n = m[(i + 1) % m.length]; const len = Math.hypot(n.x - p.x, n.y - p.y); if (len < 0.9) return null;
                   const mx = (p.x + n.x) / 2, my = (p.y + n.y) / 2, dx = mx - c.x, dy = my - c.y, d = Math.hypot(dx, dy) || 1;
-                  return <text key={i} x={mx + (dx / d) * 0.3} y={my + (dy / d) * 0.3 + 0.08} textAnchor="middle" fontSize={0.24} fill="rgb(var(--brand-700))" fontWeight={700} stroke="rgb(var(--surface))" strokeWidth={0.07} paintOrder="stroke" style={{ pointerEvents: "none" }}>{len.toFixed(2)} מ׳</text>;
+                  return <text key={i} x={mx + (dx / d) * 0.3} y={my + (dy / d) * 0.3 + 0.08} textAnchor="middle" fontSize={0.32} fill="rgb(var(--brand-700))" fontWeight={700} stroke="rgb(var(--surface))" strokeWidth={0.07} paintOrder="stroke" style={{ pointerEvents: "none" }}>{len.toFixed(2)} מ׳</text>;
                 })}
                 </g>
             );
